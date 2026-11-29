@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "vp test"
+    "test": "vp test",
+    "deploy": "astro build && wrangler deploy"
   },
   "dependencies": {
     "@astrojs/react": "catalog:",
@@ -14,6 +15,9 @@
     "@fontsource/ibm-plex-mono": "catalog:",
     "@jigs/rent": "workspace:*",
     "@solana/kit": "catalog:",
+    "@solana/kit-plugin-rpc": "catalog:",
+    "@solana/kit-plugin-wallet": "catalog:",
+    "@solana/react": "catalog:",
     "astro": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
@@ -21,6 +25,7 @@
   "devDependencies": {
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wrangler": "catalog:"
   }
 }

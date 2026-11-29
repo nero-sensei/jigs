@@ -1,0 +1,30 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="not found · jigs" description="This page does not exist.">
+  <section class="missing">
+    <h1>Nothing on this bench.</h1>
+    <p>The page you asked for does not exist. <a href="/">Back to the jigs</a>.</p>
+  </section>
+</Base>
+
+<style>
+  .missing {
+    padding: 96px 0;
+  }
+  h1 {
+    font-size: 34px;
+    font-weight: 600;
+    font-variation-settings: "wdth" 112;
+    margin-bottom: 12px;
+  }
+  p {
+    color: var(--muted);
+  }
+  a {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

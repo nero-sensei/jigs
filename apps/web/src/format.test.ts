@@ -1,10 +1,14 @@
 import { lamports } from "@solana/kit";
 import { expect, test } from "vite-plus/test";
-import { accounts, sol } from "./format.ts";
+import { accounts, sol, solPrecise } from "./format.ts";
 
 test("never shows more SOL than comes back", () => {
   expect(sol(lamports(614_799_999n))).toBe("0.6147");
   expect(sol(lamports(99_999n))).toBe("0.0000");
+});
+
+test("tables show six decimals, still rounded down", () => {
+  expect(solPrecise(lamports(2_039_280n))).toBe("0.002039");
 });
 
 test("groups thousands", () => {
