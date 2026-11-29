@@ -200,7 +200,9 @@ export default function Rent() {
   const total = lamports(selected.reduce((sum, reclaim) => sum + reclaim.lamports, 0n));
   const returned = lamports(landed.reduce((sum, item) => sum + item.lamports, 0n));
   const counted = useCountUp(returned);
-  const started = run.status !== "idle";
+  const started = landed.length > 0;
+  const locked =
+    run.status === "signing" || started || (run.status === "stopped" && run.sent !== null);
   const next = run.status === "signing" || run.status === "stopped" ? run.index : landed.length;
   const lowBalance = scan.status === "ready" && scan.balance < MIN_FEE_BALANCE;
 
@@ -246,6 +248,8 @@ export default function Rent() {
   }
 
   function toggle(account: Address) {
+    if (locked) return;
+    setRun({ status: "idle" });
     setExcluded((existing) => {
       const updated = new Set(existing);
       if (updated.has(account)) updated.delete(account);
@@ -362,7 +366,7 @@ export default function Rent() {
                             type="checkbox"
                             checked={!excluded.has(reclaim.address)}
                             onChange={() => toggle(reclaim.address)}
-                            disabled={started}
+                            disabled={locked}
                             aria-label={`Include ${short(reclaim.address)}`}
                           />
                         </td>
@@ -436,9 +440,11 @@ export default function Rent() {
               (current && plan?.batches === null) ? (
                 <button className="btn secondary" onClick={() => setRescan((value) => value + 1)}>
                   <span>Scan again</span>
-                  <span className="mono">
-                    {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
-                  </span>
+                  {started && (
+                    <span className="mono">
+                      {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
+                    </span>
+                  )}
                 </button>
               ) : null}
               {run.status !== "done" && (
