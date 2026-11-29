@@ -77,7 +77,7 @@ export default {
     }
     if (!isAllowed(parsed)) return rpcError(400, -32601, "method not allowed", headers);
 
-    const response = await forward(upstreams, body);
+    const response = await forward(upstreams, body, origin);
     if (!response) return rpcError(502, -32603, "all upstreams failed", headers);
 
     return new Response(response.body, {
