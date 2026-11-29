@@ -18,13 +18,7 @@ import {
   lamports,
 } from "@solana/kit";
 import { rpcTransactionPlanner, solanaRpc } from "@solana/kit-plugin-rpc";
-import {
-  useConnect,
-  useConnectedWallet,
-  useDisconnect,
-  useIsWalletReady,
-  useWallets,
-} from "@solana/kit-plugin-wallet/react";
+import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Batch, toBatches } from "../batches.ts";
 import { friendlyError, sentSignature } from "../errors.ts";
@@ -33,6 +27,7 @@ import { useSolPrice } from "../price.ts";
 import { rpc } from "../rpc.ts";
 import { RPC_URL, walletClient } from "../wallet.ts";
 import "./rent.css";
+import WalletButton from "./WalletButton.tsx";
 
 const MIN_FEE_BALANCE = 10_000n;
 const SIGNATURE_FEE = 5_000n;
@@ -122,18 +117,14 @@ function initialWallet(): Address | null {
 }
 
 export default function Rent() {
-  const ready = useIsWalletReady(walletClient);
-  const wallets = useWallets(walletClient);
   const connected = useConnectedWallet(walletClient);
-  const connect = useConnect(walletClient);
-  const disconnect = useDisconnect(walletClient);
 
   const [viewing] = useState(initialWallet);
   const owner = connected ? address(connected.account.address) : viewing;
   const signer = connected?.signer ?? null;
-  const [hardware, setHardware] = useState(() => localStorage.getItem("hardware") === "1");
+  const [compact, setCompact] = useState(() => localStorage.getItem("compact") === "1");
   const version: Version =
-    hardware || connected?.supportedTransactionVersions.has(1) === false ? 0 : 1;
+    compact || connected?.supportedTransactionVersions.has(1) === false ? 0 : 1;
 
   const [scan, setScan] = useState<Scan>({ status: "idle" });
   const [excluded, setExcluded] = useState<ReadonlySet<Address>>(new Set());
@@ -143,6 +134,10 @@ export default function Rent() {
   const [landed, setLanded] = useState<Landed[]>([]);
   const [rescan, setRescan] = useState(0);
   const runId = useRef(0);
+
+  useEffect(() => {
+    runId.current += 1;
+  }, [signer]);
   const price = useSolPrice();
   const [busy, setBusy] = useState(false);
 
@@ -399,34 +394,14 @@ export default function Rent() {
       <aside className="side">
         <div className="panel">
           {!connected && (
-            <>
-              <div className="label mono">
-                <span>connect</span>
-                <span>{ready ? `${wallets.length} found` : "looking…"}</span>
-              </div>
-              {ready && wallets.length === 0 && (
-                <p className="muted-text">
-                  No Solana wallet in this browser. Install one, then come back.
-                </p>
-              )}
-              <div className="wallets">
-                {wallets.map((wallet) => (
-                  <button
-                    key={wallet.name}
-                    className="wallet"
-                    onClick={() => connect.dispatch(wallet)}
-                  >
-                    <img src={wallet.icon} alt="" width={22} height={22} />
-                    <span>{wallet.name}</span>
-                  </button>
-                ))}
-              </div>
-              {connect.error !== undefined && (
-                <p className="status error mono" role="alert">
-                  Could not connect. Approve the request in your wallet and try again.
-                </p>
-              )}
-            </>
+            <div className="connect-panel">
+              <p className="muted-text">
+                {owner
+                  ? "Connect this wallet to sign."
+                  : "Connect the wallet you want to clean up."}
+              </p>
+              <WalletButton />
+            </div>
           )}
 
           {connected && scan.status === "ready" && selected.length > 0 && (
@@ -504,6 +479,24 @@ export default function Rent() {
                   {run.message}
                 </p>
               )}
+              {run.status === "stopped" && version === 1 && landed.length === 0 && (
+                <button
+                  className="btn secondary"
+                  onClick={() => {
+                    localStorage.setItem("compact", "1");
+                    setCompact(true);
+                    setRescan((value) => value + 1);
+                  }}
+                >
+                  <span>Split into smaller signatures</span>
+                </button>
+              )}
+              {batches && batches.length > 0 && run.status !== "done" && (
+                <p className="hint mono">
+                  network fee {solPrecise(lamports(SIGNATURE_FEE * BigInt(batches.length)))} SOL
+                  total
+                </p>
+              )}
               {landed.length > 0 && (
                 <ol className="steps">
                   {landed.slice(-5).map((item) => (
@@ -525,48 +518,6 @@ export default function Rent() {
             </>
           )}
         </div>
-
-        {connected && (
-          <div className="panel kv mono">
-            <div>
-              <span>wallet</span>
-              <b>{connected.wallet.name}</b>
-            </div>
-            <div>
-              <span>address</span>
-              <b>{short(connected.account.address)}</b>
-            </div>
-            {batches && batches.length > 0 && (
-              <div>
-                <span>network fee</span>
-                <b>{solPrecise(lamports(SIGNATURE_FEE * BigInt(batches.length)))} SOL total</b>
-              </div>
-            )}
-            <div>
-              <span>our fee</span>
-              <b>none</b>
-            </div>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={hardware}
-                disabled={started}
-                onChange={(event) => {
-                  localStorage.setItem("hardware", event.target.checked ? "1" : "0");
-                  setHardware(event.target.checked);
-                }}
-              />
-              <span>Hardware wallet (Ledger, Keystone): use smaller transactions</span>
-            </label>
-            <button
-              className="link"
-              onClick={() => disconnect.dispatch()}
-              disabled={run.status === "signing"}
-            >
-              disconnect
-            </button>
-          </div>
-        )}
       </aside>
     </section>
   );
