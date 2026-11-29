@@ -14,12 +14,16 @@ export function rotation(upstreams: string[]): string[] {
 const retryable = (status: number) =>
   status === 401 || status === 402 || status === 403 || status === 429 || status >= 500;
 
-export async function forward(upstreams: string[], body: string): Promise<Response | null> {
+export async function forward(
+  upstreams: string[],
+  body: string,
+  origin: string,
+): Promise<Response | null> {
   for (const url of upstreams) {
     try {
       const response = await fetch(url, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", origin },
         body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });

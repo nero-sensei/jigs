@@ -88,6 +88,13 @@ describe("forwarding", () => {
     expect(await response.json()).toEqual({ jsonrpc: "2.0", id: 1, result: 7 });
   });
 
+  test("tells the upstream which allowed origin is calling, so keys can be domain locked", async () => {
+    await call(rpc("getBalance"), { headers: { cookie: "session=1" } });
+    const sent = new Headers(upstream.mock.calls[0]?.[1]?.headers);
+    expect([...sent.keys()].toSorted()).toEqual(["content-type", "origin"]);
+    expect(sent.get("origin")).toBe(ORIGIN);
+  });
+
   test("rotates the starting upstream between requests", async () => {
     await call(rpc("getBalance"));
     await call(rpc("getBalance"));
@@ -134,7 +141,7 @@ describe("forwarding", () => {
     const [url, init] = upstream.mock.calls[0] ?? [];
     const sent = new Headers(init?.headers);
     expect(UPSTREAMS).toContain(url);
-    expect([...sent.keys()].toSorted()).toEqual(["sec-websocket-key", "upgrade"]);
+    expect([...sent.keys()].toSorted()).toEqual(["origin", "sec-websocket-key", "upgrade"]);
     expect(response.status).toBe(502);
     expect(await response.text()).not.toMatch(/secret|example/);
   });

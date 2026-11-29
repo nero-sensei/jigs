@@ -2,7 +2,7 @@ import { rejection, subscriptions, track } from "./subscriptions.ts";
 
 function websocketHeaders(request: Request): Headers {
   const headers = new Headers({ upgrade: "websocket" });
-  for (const name of ["sec-websocket-key", "sec-websocket-version"]) {
+  for (const name of ["origin", "sec-websocket-key", "sec-websocket-version"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
