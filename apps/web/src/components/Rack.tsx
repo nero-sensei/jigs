@@ -1,7 +1,8 @@
 import { findReclaims } from "@jigs/rent";
 import { type Lamports, address, isAddress, lamports } from "@solana/kit";
 import { type FormEvent, useState } from "react";
-import { accounts, sol } from "../format.ts";
+import { accounts, sol, usd } from "../format.ts";
+import { useSolPrice } from "../price.ts";
 import { rpc } from "../rpc.ts";
 import "./rack.css";
 
@@ -20,6 +21,7 @@ async function checkRent(wallet: string) {
 export default function Rack() {
   const [input, setInput] = useState("");
   const [check, setCheck] = useState<Check>({ status: "idle" });
+  const price = useSolPrice();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -90,7 +92,10 @@ export default function Rack() {
             {check.status === "done" &&
               (check.count > 0 ? (
                 <div className="found">
-                  <b className="mono">{sol(check.total)} SOL</b>
+                  <div>
+                    <b className="mono">{sol(check.total)} SOL</b>
+                    {price !== null && <small className="mono">≈ {usd(check.total, price)}</small>}
+                  </div>
                   <span className="mono">{accounts(check.count)} →</span>
                 </div>
               ) : (

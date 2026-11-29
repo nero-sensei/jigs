@@ -28,7 +28,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Batch, toBatches } from "../batches.ts";
 import { friendlyError, sentSignature } from "../errors.ts";
-import { accounts, count, sol, solPrecise } from "../format.ts";
+import { accounts, count, sol, solPrecise, usd } from "../format.ts";
+import { useSolPrice } from "../price.ts";
 import { rpc } from "../rpc.ts";
 import { RPC_URL, walletClient } from "../wallet.ts";
 import "./rent.css";
@@ -130,7 +131,9 @@ export default function Rent() {
   const [viewing] = useState(initialWallet);
   const owner = connected ? address(connected.account.address) : viewing;
   const signer = connected?.signer ?? null;
-  const version: Version = connected?.supportedTransactionVersions.has(1) === false ? 0 : 1;
+  const [hardware, setHardware] = useState(() => localStorage.getItem("hardware") === "1");
+  const version: Version =
+    hardware || connected?.supportedTransactionVersions.has(1) === false ? 0 : 1;
 
   const [scan, setScan] = useState<Scan>({ status: "idle" });
   const [excluded, setExcluded] = useState<ReadonlySet<Address>>(new Set());
@@ -140,6 +143,7 @@ export default function Rent() {
   const [landed, setLanded] = useState<Landed[]>([]);
   const [rescan, setRescan] = useState(0);
   const runId = useRef(0);
+  const price = useSolPrice();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -303,6 +307,9 @@ export default function Rent() {
               {sol(started ? counted : total)}
               <small className="mono">SOL</small>
             </div>
+            {price !== null && (
+              <p className="usd mono">≈ {usd(started ? counted : total, price)}</p>
+            )}
             <p className="caption mono">
               {started ? `of ${sol(total)} SOL` : "your tokens stay where they are"}
             </p>
@@ -455,7 +462,9 @@ export default function Rent() {
               (current && plan?.batches === null) ? (
                 <button className="btn secondary" onClick={() => setRescan((value) => value + 1)}>
                   <span>Scan again</span>
-                  <span className="mono">{sol(returned)} SOL back</span>
+                  <span className="mono">
+                    {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
+                  </span>
                 </button>
               ) : null}
               {run.status !== "done" && (
@@ -473,7 +482,11 @@ export default function Rent() {
                           ? `Continue with ${next + 1} of ${batches.length}`
                           : `Sign ${next + 1} of ${batches.length}`}
                   </span>
-                  <span className="mono">{sol(batches?.[next]?.lamports ?? lamports(0n))} SOL</span>
+                  <span className="mono">
+                    {sol(batches?.[next]?.lamports ?? lamports(0n))} SOL
+                    {price !== null &&
+                      ` · ${usd(batches?.[next]?.lamports ?? lamports(0n), price)}`}
+                  </span>
                 </button>
               )}
               {plan?.batches === null && current && (
@@ -533,6 +546,18 @@ export default function Rent() {
               <span>our fee</span>
               <b>none</b>
             </div>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={hardware}
+                disabled={started}
+                onChange={(event) => {
+                  localStorage.setItem("hardware", event.target.checked ? "1" : "0");
+                  setHardware(event.target.checked);
+                }}
+              />
+              <span>Hardware wallet (Ledger, Keystone): use smaller transactions</span>
+            </label>
             <button
               className="link"
               onClick={() => disconnect.dispatch()}
@@ -542,11 +567,6 @@ export default function Rent() {
             </button>
           </div>
         )}
-
-        <p className="hint mono">
-          Hardware wallet? Take your time. Each signature is prepared right before your device shows
-          it. If you cancel one, continue from the same place later.
-        </p>
       </aside>
     </section>
   );
