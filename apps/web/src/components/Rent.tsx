@@ -24,13 +24,13 @@ import { type Batch, toBatches } from "../batches.ts";
 import { friendlyError, sentSignature } from "../errors.ts";
 import { accounts, count, sol, solPrecise, usd } from "../format.ts";
 import { useSolPrice } from "../price.ts";
+import { type TokenInfo, useTokens } from "../tokens.ts";
 import { rpc } from "../rpc.ts";
 import { RPC_URL, walletClient } from "../wallet.ts";
 import "./rent.css";
 import WalletButton from "./WalletButton.tsx";
 
 const MIN_FEE_BALANCE = 10_000n;
-const SIGNATURE_FEE = 5_000n;
 
 type Version = 0 | 1;
 type Filter = "all" | "close" | "withdraw";
@@ -64,6 +64,19 @@ type Run =
 interface Landed {
   signature: Signature;
   lamports: Lamports;
+}
+
+function TokenLabel({ mint, token }: { mint: string; token: TokenInfo | undefined }) {
+  return (
+    <span className="token" title={token?.name ?? mint}>
+      {token?.icon ? (
+        <img src={token.icon} alt="" width={18} height={18} loading="lazy" />
+      ) : (
+        <i aria-hidden="true" />
+      )}
+      {token?.symbol ?? short(mint)}
+    </span>
+  );
 }
 
 const short = (value: string) => `${value.slice(0, 4)}…${value.slice(-4)}`;
@@ -201,7 +214,9 @@ export default function Rent() {
   const total = lamports(selected.reduce((sum, reclaim) => sum + reclaim.lamports, 0n));
   const returned = lamports(landed.reduce((sum, item) => sum + item.lamports, 0n));
   const counted = useCountUp(returned);
-  const started = run.status !== "idle";
+  const started = landed.length > 0;
+  const locked =
+    run.status === "signing" || started || (run.status === "stopped" && run.sent !== null);
   const next = run.status === "signing" || run.status === "stopped" ? run.index : landed.length;
   const lowBalance = scan.status === "ready" && scan.balance < MIN_FEE_BALANCE;
 
@@ -247,6 +262,8 @@ export default function Rent() {
   }
 
   function toggle(account: Address) {
+    if (locked) return;
+    setRun({ status: "idle" });
     setExcluded((existing) => {
       const updated = new Set(existing);
       if (updated.has(account)) updated.delete(account);
@@ -257,6 +274,7 @@ export default function Rent() {
 
   const reclaims = scan.status === "ready" ? scan.reclaims : [];
   const closing = selected.filter((reclaim) => reclaim.action === "close").length;
+  const tokens = useTokens(reclaims.map((reclaim) => reclaim.mint));
   const rows = reclaims.filter((reclaim) => filter === "all" || reclaim.action === filter);
 
   return (
@@ -349,7 +367,7 @@ export default function Rent() {
                   <thead>
                     <tr>
                       <th aria-label="include" />
-                      <th>mint</th>
+                      <th>token</th>
                       <th>account</th>
                       <th>what happens</th>
                       <th>SOL</th>
@@ -363,11 +381,13 @@ export default function Rent() {
                             type="checkbox"
                             checked={!excluded.has(reclaim.address)}
                             onChange={() => toggle(reclaim.address)}
-                            disabled={started}
+                            disabled={locked}
                             aria-label={`Include ${short(reclaim.address)}`}
                           />
                         </td>
-                        <td>{short(reclaim.mint)}</td>
+                        <td>
+                          <TokenLabel mint={reclaim.mint} token={tokens.get(reclaim.mint)} />
+                        </td>
                         <td>{short(reclaim.address)}</td>
                         <td>
                           <span className={reclaim.action === "close" ? "tag close" : "tag"}>
@@ -437,9 +457,11 @@ export default function Rent() {
               (current && plan?.batches === null) ? (
                 <button className="btn secondary" onClick={() => setRescan((value) => value + 1)}>
                   <span>Scan again</span>
-                  <span className="mono">
-                    {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
-                  </span>
+                  {started && (
+                    <span className="mono">
+                      {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
+                    </span>
+                  )}
                 </button>
               ) : null}
               {run.status !== "done" && (
@@ -490,12 +512,6 @@ export default function Rent() {
                 >
                   <span>Split into smaller signatures</span>
                 </button>
-              )}
-              {batches && batches.length > 0 && run.status !== "done" && (
-                <p className="hint mono">
-                  network fee {solPrecise(lamports(SIGNATURE_FEE * BigInt(batches.length)))} SOL
-                  total
-                </p>
               )}
               {landed.length > 0 && (
                 <ol className="steps">
