@@ -1,0 +1,12 @@
+---
+import Rent from "../components/Rent.tsx";
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="rent · jigs"
+  description="Close empty token accounts and pull the extra rent out of the ones you keep. Works with any Solana wallet, hardware too."
+  crumb="J-01 rent"
+>
+  <Rent client:only="react" />
+</Base>

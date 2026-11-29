@@ -1,3 +1,4 @@
 import { createSolanaRpc } from "@solana/kit";
+import { RPC_URL } from "./wallet.ts";
 
-export const rpc = createSolanaRpc(import.meta.env.PUBLIC_RPC_URL || "https://rpc.jigs.fyi");
+export const rpc = createSolanaRpc(RPC_URL);

@@ -6,6 +6,14 @@ const sol4 = new Intl.NumberFormat("en", {
   roundingMode: "floor",
 });
 
+const sol6 = new Intl.NumberFormat("en", {
+  minimumFractionDigits: 6,
+  maximumFractionDigits: 6,
+  roundingMode: "floor",
+});
+
 export const sol = (value: Lamports) => formatDecimalFixedPoint(sol4, lamportsToSol(value));
-export const accounts = (count: number) =>
-  `${count.toLocaleString("en")} ${count === 1 ? "account" : "accounts"}`;
+export const solPrecise = (value: Lamports) => formatDecimalFixedPoint(sol6, lamportsToSol(value));
+export const count = (value: number) => value.toLocaleString("en");
+export const accounts = (value: number) =>
+  `${count(value)} ${value === 1 ? "account" : "accounts"}`;

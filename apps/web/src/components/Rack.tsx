@@ -45,6 +45,7 @@ export default function Rack() {
   }
 
   const error = check.status === "error";
+  const wallet = input.trim();
 
   return (
     <>
@@ -71,12 +72,18 @@ export default function Rack() {
       )}
 
       <section className="rack">
-        <div className="plate">
+        <a
+          className="plate"
+          href={check.status === "done" ? `/rent/?wallet=${wallet}` : "/rent/"}
+          aria-labelledby="rent-title"
+        >
           <div className="no mono">
             <span>J-01</span>
             <span className="live">● live</span>
           </div>
-          <h2 className="wide">Rent</h2>
+          <h2 className="wide" id="rent-title">
+            Rent
+          </h2>
           <p>Close empty token accounts and pull the extra rent out of the ones you keep.</p>
           <div aria-live="polite">
             {check.status === "checking" && <div className="found pending mono">checking…</div>}
@@ -84,7 +91,7 @@ export default function Rack() {
               (check.count > 0 ? (
                 <div className="found">
                   <b className="mono">{sol(check.total)} SOL</b>
-                  <span className="mono">{accounts(check.count)}</span>
+                  <span className="mono">{accounts(check.count)} →</span>
                 </div>
               ) : (
                 <div className="found none mono">nothing to reclaim</div>
@@ -100,7 +107,7 @@ export default function Rack() {
               <dd>none</dd>
             </div>
           </dl>
-        </div>
+        </a>
         <div className="plate soon">
           <div className="no mono">
             <span>J-02</span>
