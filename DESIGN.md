@@ -202,7 +202,7 @@ Fixed max width 1180px with 40px margins; single column under 720px. Home is a h
 
 ## Elevation & Depth
 
-Depth comes from the plate, not from shadows. A plate is a tonal step up from the bench with a 1px inset edge and a very soft drop below. Hover lifts a plate 2px and turns its edge blue. Nothing else floats.
+Depth comes from the plate, not from shadows. A plate is a tonal step up from the bench with a 1px inset edge and a very soft drop below. Hover lifts a plate 2px and turns its edge blue. Only menus float: a plate with a deeper soft shadow, anchored under the button that opened it.
 
 ## Shapes
 
@@ -229,7 +229,9 @@ Precise and mechanical, never bouncy. State changes land in 120ms, panels enter 
 - **Amount:** the large number with a dimension line above it and a mono caption below.
 - **Ticks:** one per signature; done is ink, current is blue, pending is line.
 - **Signing button:** full width ink button, label left, amount for this signature right.
-- **Theme switch:** three-segment pill: light, dark, auto.
+- **Header:** mark and crumb on the left; on the right a square theme button and the wallet button. "source" lives in the footer.
+- **Theme button:** one 36px square, line edge, icon only. Cycles auto, light, dark; the icon shows the current mode.
+- **Wallet button:** ink button "Connect wallet" that opens a menu of detected wallets. Once connected it becomes an account button (wallet icon, short address, caret) whose menu offers copy address and disconnect. One wallet connection serves every jig.
 
 ## Do's and Don'ts
 

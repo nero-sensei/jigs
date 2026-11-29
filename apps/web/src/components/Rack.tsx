@@ -1,9 +1,11 @@
 import { findReclaims } from "@jigs/rent";
 import { type Lamports, address, isAddress, lamports } from "@solana/kit";
-import { type FormEvent, useState } from "react";
+import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { accounts, sol, usd } from "../format.ts";
 import { useSolPrice } from "../price.ts";
 import { rpc } from "../rpc.ts";
+import { walletClient } from "../wallet.ts";
 import "./rack.css";
 
 type Check =
@@ -22,10 +24,22 @@ export default function Rack() {
   const [input, setInput] = useState("");
   const [check, setCheck] = useState<Check>({ status: "idle" });
   const price = useSolPrice();
+  const latest = useRef(0);
+  const connected = useConnectedWallet(walletClient)?.account.address;
+
+  useEffect(() => {
+    if (!connected) return;
+    setInput(connected);
+    void run(connected);
+  }, [connected]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const wallet = input.trim();
+    await run(input.trim());
+  }
+
+  async function run(wallet: string) {
+    const id = ++latest.current;
     if (!isAddress(wallet)) {
       setCheck({
         status: "error",
@@ -35,9 +49,15 @@ export default function Rack() {
     }
     setCheck({ status: "checking" });
     try {
-      setCheck({ status: "done", ...(await checkRent(wallet)) });
+      const result = await checkRent(wallet);
+      if (latest.current === id) setCheck({ status: "done", ...result });
     } catch {
-      setCheck({ status: "error", message: "Could not check this wallet. Try again in a moment." });
+      if (latest.current === id) {
+        setCheck({
+          status: "error",
+          message: "Could not check this wallet. Try again in a moment.",
+        });
+      }
     }
   }
 
@@ -104,12 +124,8 @@ export default function Rack() {
           </div>
           <dl className="spec mono">
             <div>
-              <dt>per signature</dt>
-              <dd>up to 61 accounts</dd>
-            </div>
-            <div>
-              <dt>our fee</dt>
-              <dd>none</dd>
+              <dt>chain</dt>
+              <dd>solana</dd>
             </div>
           </dl>
         </a>
@@ -122,8 +138,8 @@ export default function Rack() {
           <p>Get back the SOL that Circle's USDC bridge locks on Solana every time you send.</p>
           <dl className="spec mono">
             <div>
-              <dt>our fee</dt>
-              <dd>none</dd>
+              <dt>chain</dt>
+              <dd>solana</dd>
             </div>
           </dl>
         </div>

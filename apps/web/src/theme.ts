@@ -1,28 +1,34 @@
-type Mode = "light" | "dark" | "system";
+type Mode = "system" | "light" | "dark";
+
+const NEXT: Record<Mode, Mode> = { system: "light", light: "dark", dark: "system" };
+const LABEL: Record<Mode, string> = {
+  system: "Theme: auto",
+  light: "Theme: light",
+  dark: "Theme: dark",
+};
 
 const isMode = (value: string | null | undefined): value is Mode =>
   value === "light" || value === "dark" || value === "system";
 
-function apply(mode: Mode): void {
+function apply(mode: Mode, button: HTMLButtonElement | null): void {
   const dark =
     mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
-  }
+  document.documentElement.dataset.mode = mode;
+  if (!button) return;
+  button.setAttribute("aria-label", LABEL[mode]);
+  button.title = LABEL[mode];
 }
 
-export function initThemeSwitch(): void {
+export function initThemeToggle(): void {
+  const button = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
   const saved = localStorage.getItem("theme");
   let mode: Mode = isMode(saved) ? saved : "system";
-  apply(mode);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => apply(mode));
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
-    button.addEventListener("click", () => {
-      if (!isMode(button.dataset.mode)) return;
-      mode = button.dataset.mode;
-      localStorage.setItem("theme", mode);
-      apply(mode);
-    });
-  }
+  apply(mode, button);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => apply(mode, button));
+  button?.addEventListener("click", () => {
+    mode = NEXT[mode];
+    localStorage.setItem("theme", mode);
+    apply(mode, button);
+  });
 }
