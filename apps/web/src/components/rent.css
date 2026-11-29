@@ -88,6 +88,12 @@
   margin-left: 8px;
   letter-spacing: 0;
 }
+.usd {
+  text-align: center;
+  font-size: 16px;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
 .caption {
   text-align: center;
   font-size: 12px;
@@ -354,6 +360,19 @@ input[type="checkbox"] {
   color: var(--ink);
   font-weight: 500;
   text-align: right;
+}
+.toggle {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--muted);
+  cursor: pointer;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.toggle input {
+  accent-color: var(--blue);
+  margin-top: 2px;
 }
 .link {
   all: unset;

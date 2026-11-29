@@ -1,6 +1,6 @@
 import { lamports } from "@solana/kit";
 import { expect, test } from "vite-plus/test";
-import { accounts, sol, solPrecise } from "./format.ts";
+import { accounts, sol, solPrecise, usd } from "./format.ts";
 
 test("never shows more SOL than comes back", () => {
   expect(sol(lamports(614_799_999n))).toBe("0.6147");
@@ -18,4 +18,14 @@ test("groups thousands", () => {
 
 test("says account for one", () => {
   expect(accounts(1)).toBe("1 account");
+});
+
+test("converts to dollars without ever rounding up", () => {
+  expect(usd(lamports(614_700_000n), 70.78)).toBe("$43.50");
+  expect(usd(lamports(1_234_000_000_000n), 70.78)).toBe("$87,342.52");
+});
+
+test("shows tiny amounts as under a cent, and nothing as zero", () => {
+  expect(usd(lamports(100n), 70.78)).toBe("<$0.01");
+  expect(usd(lamports(0n), 70.78)).toBe("$0.00");
 });
