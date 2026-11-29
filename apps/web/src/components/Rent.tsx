@@ -5,36 +5,22 @@ import {
   findReclaims,
   getReclaimInstruction,
 } from "@jigs/rent";
-import {
-  type Address,
-  type Lamports,
-  type Signature,
-  type TransactionSigner,
-  address,
-  createClient,
-  createNoopSigner,
-  flattenTransactionPlan,
-  isAddress,
-  lamports,
-} from "@solana/kit";
-import { rpcTransactionPlanner, solanaRpc } from "@solana/kit-plugin-rpc";
+import { type Address, type Lamports, address, lamports } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { type Batch, toBatches } from "../batches.ts";
-import { friendlyError, sentSignature } from "../errors.ts";
-import { accounts, count, sol, solPrecise, usd } from "../format.ts";
+import { useEffect, useMemo, useState } from "react";
+import { useCountUp } from "../countUp.ts";
+import { accounts, count, short, sol, solPrecise, usd } from "../format.ts";
 import { useSolPrice } from "../price.ts";
-import { type TokenInfo, useTokens } from "../tokens.ts";
 import { rpc } from "../rpc.ts";
-import { RPC_URL, walletClient } from "../wallet.ts";
+import type { Item } from "../signing/batches.ts";
+import SignPanel from "../signing/SignPanel.tsx";
+import { useSigning } from "../signing/useSigning.ts";
+import { type TokenInfo, useTokens } from "../tokens.ts";
+import { initialWallet, walletClient } from "../wallet.ts";
+import "./tool.css";
 import "./rent.css";
-import WalletButton from "./WalletButton.tsx";
 
-const MIN_FEE_BALANCE = 10_000n;
-
-type Version = 0 | 1;
 type Filter = "all" | "close" | "withdraw";
-type Message = Awaited<ReturnType<typeof planBatches>>[number]["message"];
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "all" },
@@ -47,24 +33,6 @@ type Scan =
   | { status: "scanning" }
   | { status: "ready"; reclaims: Reclaim[]; skipped: Skipped[]; balance: Lamports }
   | { status: "error"; message: string };
-
-interface Plan {
-  selected: Reclaim[];
-  signer: TransactionSigner | null;
-  version: Version;
-  batches: Batch<Message>[] | null;
-}
-
-type Run =
-  | { status: "idle" }
-  | { status: "signing"; index: number }
-  | { status: "stopped"; index: number; message: string; sent: Signature | null }
-  | { status: "done" };
-
-interface Landed {
-  signature: Signature;
-  lamports: Lamports;
-}
 
 function TokenLabel({ mint, token }: { mint: string; token: TokenInfo | undefined }) {
   return (
@@ -79,86 +47,20 @@ function TokenLabel({ mint, token }: { mint: string; token: TokenInfo | undefine
   );
 }
 
-const short = (value: string) => `${value.slice(0, 4)}…${value.slice(-4)}`;
-
-async function planBatches(reclaims: Reclaim[], signer: TransactionSigner, version: Version) {
-  const client = createClient({ payer: signer }).use(
-    rpcTransactionPlanner({ version, maxInstructionsPerTransaction: MAX_RECLAIMS_PER_TRANSACTION }),
-  );
-  const plan = await client.planTransactions(
-    reclaims.map((reclaim) => getReclaimInstruction(reclaim, signer)),
-  );
-  return toBatches(
-    flattenTransactionPlan(plan).map((single) => single.message),
-    reclaims,
-  );
-}
-
-async function landedOk(sent: Signature): Promise<boolean> {
-  const { value } = await rpc.getSignatureStatuses([sent]).send();
-  const status = value[0];
-  return !!status && status.err === null && status.confirmationStatus !== "processed";
-}
-
-function useCountUp(target: bigint): Lamports {
-  const [shown, setShown] = useState(target);
-  const from = useRef(target);
-  useEffect(() => {
-    const start = from.current;
-    let frame = 0;
-    if (target <= start || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      from.current = target;
-      setShown(target);
-    } else {
-      const began = performance.now();
-      frame = requestAnimationFrame(function step(now) {
-        const t = Math.min(1, (now - began) / 600);
-        const eased = 1 - (1 - t) ** 3;
-        from.current = start + BigInt(Math.round(Number(target - start) * eased));
-        setShown(from.current);
-        if (t < 1) frame = requestAnimationFrame(step);
-      });
-    }
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return lamports(shown);
-}
-
-function initialWallet(): Address | null {
-  const value = new URLSearchParams(location.search).get("wallet");
-  return value && isAddress(value) ? address(value) : null;
-}
-
 export default function Rent() {
   const connected = useConnectedWallet(walletClient);
 
   const [viewing] = useState(initialWallet);
   const owner = connected ? address(connected.account.address) : viewing;
-  const signer = connected?.signer ?? null;
-  const [compact, setCompact] = useState(() => localStorage.getItem("compact") === "1");
-  const version: Version =
-    compact || connected?.supportedTransactionVersions.has(1) === false ? 0 : 1;
 
   const [scan, setScan] = useState<Scan>({ status: "idle" });
   const [excluded, setExcluded] = useState<ReadonlySet<Address>>(new Set());
   const [filter, setFilter] = useState<Filter>("all");
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [run, setRun] = useState<Run>({ status: "idle" });
-  const [landed, setLanded] = useState<Landed[]>([]);
   const [rescan, setRescan] = useState(0);
-  const runId = useRef(0);
-
-  useEffect(() => {
-    runId.current += 1;
-  }, [signer]);
   const price = useSolPrice();
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    runId.current += 1;
-    setRun({ status: "idle" });
-    setLanded([]);
     setExcluded(new Set());
     async function load(wallet: Address) {
       setScan({ status: "scanning" });
@@ -190,80 +92,30 @@ export default function Rent() {
         : [],
     [scan, excluded],
   );
+  const items = useMemo<Item[]>(
+    () =>
+      selected.map((reclaim) => ({
+        address: reclaim.address,
+        lamports: reclaim.lamports,
+        instruction: (signer) => getReclaimInstruction(reclaim, signer),
+      })),
+    [selected],
+  );
+  const signing = useSigning({
+    owner,
+    items,
+    balance: scan.status === "ready" ? scan.balance : null,
+    maxPerTransaction: MAX_RECLAIMS_PER_TRANSACTION,
+    resetKey: rescan,
+  });
+  const { batches, started, locked } = signing;
 
-  useEffect(() => {
-    let live = true;
-    async function prepare(wallet: Address) {
-      let batches: Batch<Message>[] | null = [];
-      try {
-        if (selected.length > 0)
-          batches = await planBatches(selected, signer ?? createNoopSigner(wallet), version);
-      } catch {
-        batches = null;
-      }
-      if (live) setPlan({ selected, signer, version, batches });
-    }
-    if (owner) void prepare(owner);
-    return () => {
-      live = false;
-    };
-  }, [selected, signer, owner, version]);
-
-  const current = plan?.selected === selected && plan.signer === signer && plan.version === version;
-  const batches = current ? plan.batches : null;
   const total = lamports(selected.reduce((sum, reclaim) => sum + reclaim.lamports, 0n));
-  const returned = lamports(landed.reduce((sum, item) => sum + item.lamports, 0n));
-  const counted = useCountUp(returned);
-  const started = landed.length > 0;
-  const locked =
-    run.status === "signing" || started || (run.status === "stopped" && run.sent !== null);
-  const next = run.status === "signing" || run.status === "stopped" ? run.index : landed.length;
-  const lowBalance = scan.status === "ready" && scan.balance < MIN_FEE_BALANCE;
-
-  async function sign(from: number, pending: Signature | null) {
-    if (!signer || !batches || busy) return;
-    const id = ++runId.current;
-    setBusy(true);
-    try {
-      let index = from;
-      const first = batches[index];
-      if (pending && first && (await landedOk(pending).catch(() => false))) {
-        if (runId.current !== id) return;
-        setLanded((items) => [...items, { signature: pending, lamports: first.lamports }]);
-        index += 1;
-      }
-      const sender = createClient({ payer: signer }).use(
-        solanaRpc({ rpcUrl: RPC_URL, maxConcurrency: 1 }),
-      );
-      for (; index < batches.length; index++) {
-        const batch = batches[index];
-        if (!batch) break;
-        setRun({ status: "signing", index });
-        let sent: Signature;
-        try {
-          sent = (await sender.sendTransaction(batch.message)).context.signature;
-        } catch (error) {
-          const maybe = sentSignature(error);
-          if (maybe && (await landedOk(maybe).catch(() => false))) sent = maybe;
-          else {
-            if (runId.current === id)
-              setRun({ status: "stopped", index, message: friendlyError(error), sent: maybe });
-            return;
-          }
-        }
-        if (runId.current !== id) return;
-        const item = { signature: sent, lamports: batch.lamports };
-        setLanded((items) => [...items, item]);
-      }
-      if (runId.current === id) setRun({ status: "done" });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const counted = useCountUp(signing.returned);
 
   function toggle(account: Address) {
     if (locked) return;
-    setRun({ status: "idle" });
+    signing.unstop();
     setExcluded((existing) => {
       const updated = new Set(existing);
       if (updated.has(account)) updated.delete(account);
@@ -411,130 +263,14 @@ export default function Rent() {
         )}
       </div>
 
-      <aside className="side">
-        <div className="panel">
-          {!connected && (
-            <div className="connect-panel">
-              <p className="muted-text">
-                {owner
-                  ? "Connect this wallet to sign."
-                  : "Connect the wallet you want to clean up."}
-              </p>
-              <WalletButton />
-            </div>
-          )}
-
-          {connected && scan.status === "ready" && selected.length > 0 && (
-            <>
-              <div className="label mono" aria-live="polite">
-                <span>signing</span>
-                <span>
-                  {landed.length} of {batches ? batches.length : "…"} done
-                </span>
-              </div>
-              {batches && (
-                <div
-                  className="ticks"
-                  style={{ gridTemplateColumns: `repeat(${batches.length}, 1fr)` }}
-                >
-                  {batches.map((_, index) => (
-                    <span
-                      key={index}
-                      className={
-                        index < landed.length
-                          ? "done"
-                          : index === next && run.status === "signing"
-                            ? "now"
-                            : ""
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-              {run.status === "done" ||
-              run.status === "stopped" ||
-              lowBalance ||
-              (current && plan?.batches === null) ? (
-                <button className="btn secondary" onClick={() => setRescan((value) => value + 1)}>
-                  <span>Scan again</span>
-                  {started && (
-                    <span className="mono">
-                      {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
-                    </span>
-                  )}
-                </button>
-              ) : null}
-              {run.status !== "done" && (
-                <button
-                  className="btn"
-                  disabled={!signer || !batches || busy || lowBalance}
-                  onClick={() => void sign(next, run.status === "stopped" ? run.sent : null)}
-                >
-                  <span>
-                    {!batches
-                      ? "Preparing signatures"
-                      : run.status === "signing"
-                        ? "Waiting for your wallet"
-                        : run.status === "stopped"
-                          ? `Continue with ${next + 1} of ${batches.length}`
-                          : `Sign ${next + 1} of ${batches.length}`}
-                  </span>
-                  <span className="mono">
-                    {sol(batches?.[next]?.lamports ?? lamports(0n))} SOL
-                    {price !== null &&
-                      ` · ${usd(batches?.[next]?.lamports ?? lamports(0n), price)}`}
-                  </span>
-                </button>
-              )}
-              {plan?.batches === null && current && (
-                <p className="status error mono" role="alert">
-                  Could not prepare the signatures. Scan again.
-                </p>
-              )}
-              {lowBalance && (
-                <p className="status error mono" role="alert">
-                  Add a little SOL to pay the first network fee. 0.0001 SOL is enough.
-                </p>
-              )}
-              {run.status === "stopped" && (
-                <p className="status error mono" role="alert">
-                  {run.message}
-                </p>
-              )}
-              {run.status === "stopped" && version === 1 && landed.length === 0 && (
-                <button
-                  className="btn secondary"
-                  onClick={() => {
-                    localStorage.setItem("compact", "1");
-                    setCompact(true);
-                    setRescan((value) => value + 1);
-                  }}
-                >
-                  <span>Split into smaller signatures</span>
-                </button>
-              )}
-              {landed.length > 0 && (
-                <ol className="steps">
-                  {landed.slice(-5).map((item) => (
-                    <li key={item.signature} className="step">
-                      <i>✓</i>
-                      <span>{sol(item.lamports)} SOL back</span>
-                      <a
-                        className="mono"
-                        href={`https://solscan.io/tx/${item.signature}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {short(item.signature)}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </>
-          )}
-        </div>
-      </aside>
+      <SignPanel
+        signing={signing}
+        show={scan.status === "ready" && selected.length > 0}
+        owner={owner}
+        connectText="Connect the wallet you want to clean up."
+        price={price}
+        onRescan={() => setRescan((value) => value + 1)}
+      />
     </section>
   );
 }

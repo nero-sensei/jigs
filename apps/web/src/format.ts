@@ -24,3 +24,4 @@ export function usd(value: Lamports, price: number): string {
 export const count = (value: number) => value.toLocaleString("en");
 export const accounts = (value: number) =>
   `${count(value)} ${value === 1 ? "account" : "accounts"}`;
+export const short = (value: string) => `${value.slice(0, 4)}…${value.slice(-4)}`;
