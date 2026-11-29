@@ -24,6 +24,7 @@ import { type Batch, toBatches } from "../batches.ts";
 import { friendlyError, sentSignature } from "../errors.ts";
 import { accounts, count, sol, solPrecise, usd } from "../format.ts";
 import { useSolPrice } from "../price.ts";
+import { type TokenInfo, useTokens } from "../tokens.ts";
 import { rpc } from "../rpc.ts";
 import { RPC_URL, walletClient } from "../wallet.ts";
 import "./rent.css";
@@ -63,6 +64,19 @@ type Run =
 interface Landed {
   signature: Signature;
   lamports: Lamports;
+}
+
+function TokenLabel({ mint, token }: { mint: string; token: TokenInfo | undefined }) {
+  return (
+    <span className="token" title={token?.name ?? mint}>
+      {token?.icon ? (
+        <img src={token.icon} alt="" width={18} height={18} loading="lazy" />
+      ) : (
+        <i aria-hidden="true" />
+      )}
+      {token?.symbol ?? short(mint)}
+    </span>
+  );
 }
 
 const short = (value: string) => `${value.slice(0, 4)}…${value.slice(-4)}`;
@@ -260,6 +274,7 @@ export default function Rent() {
 
   const reclaims = scan.status === "ready" ? scan.reclaims : [];
   const closing = selected.filter((reclaim) => reclaim.action === "close").length;
+  const tokens = useTokens(reclaims.map((reclaim) => reclaim.mint));
   const rows = reclaims.filter((reclaim) => filter === "all" || reclaim.action === filter);
 
   return (
@@ -352,7 +367,7 @@ export default function Rent() {
                   <thead>
                     <tr>
                       <th aria-label="include" />
-                      <th>mint</th>
+                      <th>token</th>
                       <th>account</th>
                       <th>what happens</th>
                       <th>SOL</th>
@@ -370,7 +385,9 @@ export default function Rent() {
                             aria-label={`Include ${short(reclaim.address)}`}
                           />
                         </td>
-                        <td>{short(reclaim.mint)}</td>
+                        <td>
+                          <TokenLabel mint={reclaim.mint} token={tokens.get(reclaim.mint)} />
+                        </td>
                         <td>{short(reclaim.address)}</td>
                         <td>
                           <span className={reclaim.action === "close" ? "tag close" : "tag"}>
