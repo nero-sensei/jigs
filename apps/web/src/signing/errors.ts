@@ -14,12 +14,10 @@ import {
   isSolanaError,
   signature,
 } from "@solana/kit";
+import { isRecord } from "../json.ts";
 
 const FIRST_INSTRUCTION_ERROR = 4_615_000;
 const LAST_INSTRUCTION_ERROR = 4_615_999;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 function chain(error: unknown): unknown[] {
   const errors: unknown[] = [];
@@ -72,9 +70,9 @@ export function friendlyError(error: unknown): string {
       SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE,
     )
   ) {
-    return "These accounts changed since the scan. Scan again to refresh them.";
+    return "These accounts changed since the check. Check again to refresh them.";
   }
-  return "This signature did not go through. Scan again to see what is left.";
+  return "This signature did not go through. Check again to see what is left.";
 }
 
 export function sentSignature(error: unknown): Signature | null {

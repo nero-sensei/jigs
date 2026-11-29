@@ -122,9 +122,6 @@ a.plate:hover {
   color: var(--muted);
   font-size: 14px;
 }
-.live {
-  color: var(--ok);
-}
 
 .found {
   display: flex;
@@ -158,28 +155,6 @@ a.plate:hover {
   font-size: 13px;
 }
 
-.spec {
-  margin-top: auto;
-  border-top: 1px dashed var(--line);
-  padding-top: 12px;
-  display: grid;
-  gap: 4px;
-  font-size: 11.5px;
-}
-.spec div {
-  display: flex;
-  justify-content: space-between;
-}
-.spec dt {
-  color: var(--muted);
-}
-
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
 @media (max-width: 900px) {
   .rack {
     grid-template-columns: 1fr;

@@ -5,35 +5,26 @@ import {
   findReclaims,
   getReclaimInstruction,
 } from "@jigs/rent";
-import { type Address, type Lamports, address, lamports } from "@solana/kit";
-import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
-import { useEffect, useMemo, useState } from "react";
-import { useCountUp } from "../countUp.ts";
-import { accounts, count, short, sol, solPrecise, usd } from "../format.ts";
+import { type Address, type Lamports, lamports } from "@solana/kit";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { accounts, count, short, solPrecise } from "../format.ts";
 import { useSolPrice } from "../price.ts";
 import { rpc } from "../rpc.ts";
 import type { Item } from "../signing/batches.ts";
 import SignPanel from "../signing/SignPanel.tsx";
 import { useSigning } from "../signing/useSigning.ts";
 import { type TokenInfo, useTokens } from "../tokens.ts";
-import { initialWallet, walletClient } from "../wallet.ts";
+import { useOwner } from "../wallet.ts";
+import Amount from "./Amount.tsx";
 import { OtherJigs } from "./Plates.tsx";
 import "./tool.css";
 import "./rent.css";
-
-type Filter = "all" | "close" | "withdraw";
-
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "all" },
-  { value: "close", label: "close" },
-  { value: "withdraw", label: "extra rent" },
-];
 
 type Scan =
   | { status: "idle" }
   | { status: "scanning" }
   | { status: "ready"; reclaims: Reclaim[]; skipped: Skipped[]; balance: Lamports }
-  | { status: "error"; message: string };
+  | { status: "error" };
 
 function TokenLabel({ mint, token }: { mint: string; token: TokenInfo | undefined }) {
   return (
@@ -49,20 +40,13 @@ function TokenLabel({ mint, token }: { mint: string; token: TokenInfo | undefine
 }
 
 export default function Rent() {
-  const connected = useConnectedWallet(walletClient);
-
-  const [viewing] = useState(initialWallet);
-  const owner = connected ? address(connected.account.address) : viewing;
-
+  const { ready: walletReady, owner, replaced } = useOwner();
   const [scan, setScan] = useState<Scan>({ status: "idle" });
-  const [excluded, setExcluded] = useState<ReadonlySet<Address>>(new Set());
-  const [filter, setFilter] = useState<Filter>("all");
   const [rescan, setRescan] = useState(0);
   const price = useSolPrice();
 
   useEffect(() => {
     let live = true;
-    setExcluded(new Set());
     async function load(wallet: Address) {
       setScan({ status: "scanning" });
       try {
@@ -72,11 +56,7 @@ export default function Rent() {
         ]);
         if (live) setScan({ status: "ready", ...found, balance: value });
       } catch {
-        if (live)
-          setScan({
-            status: "error",
-            message: "Could not check this wallet. Try again in a moment.",
-          });
+        if (live) setScan({ status: "error" });
       }
     }
     if (owner) void load(owner);
@@ -86,21 +66,15 @@ export default function Rent() {
     };
   }, [owner, rescan]);
 
-  const selected = useMemo(
-    () =>
-      scan.status === "ready"
-        ? scan.reclaims.filter((reclaim) => !excluded.has(reclaim.address))
-        : [],
-    [scan, excluded],
-  );
+  const reclaims = useMemo(() => (scan.status === "ready" ? scan.reclaims : []), [scan]);
   const items = useMemo<Item[]>(
     () =>
-      selected.map((reclaim) => ({
+      reclaims.map((reclaim) => ({
         address: reclaim.address,
         lamports: reclaim.lamports,
         instruction: (signer) => getReclaimInstruction(reclaim, signer),
       })),
-    [selected],
+    [reclaims],
   );
   const signing = useSigning({
     owner,
@@ -109,37 +83,32 @@ export default function Rent() {
     maxPerTransaction: MAX_RECLAIMS_PER_TRANSACTION,
     resetKey: rescan,
   });
-  const { batches, started, locked } = signing;
+  const { batches, excluded, locked } = signing;
 
+  const selected = reclaims.filter((reclaim) => !excluded.has(reclaim.address));
   const total = lamports(selected.reduce((sum, reclaim) => sum + reclaim.lamports, 0n));
-  const counted = useCountUp(signing.returned);
-
-  function toggle(account: Address) {
-    if (locked) return;
-    signing.unstop();
-    setExcluded((existing) => {
-      const updated = new Set(existing);
-      if (updated.has(account)) updated.delete(account);
-      else updated.add(account);
-      return updated;
-    });
-  }
-
-  const reclaims = scan.status === "ready" ? scan.reclaims : [];
   const closing = selected.filter((reclaim) => reclaim.action === "close").length;
   const tokens = useTokens(reclaims.map((reclaim) => reclaim.mint));
   const nothing = owner !== null && scan.status === "ready" && reclaims.length === 0;
-  const rows = reclaims.filter((reclaim) => filter === "all" || reclaim.action === filter);
+
+  if (!walletReady) return null;
 
   return (
     <section className={nothing ? "flow solo" : "flow"}>
-      <div className="panel main">
+      <div className="panel">
+        {replaced && owner && (
+          <p className="status mono">
+            Showing your connected wallet {short(owner)}, not {short(replaced)}.
+          </p>
+        )}
+
         {!owner && (
           <div className="empty">
             <h1>See what comes back before you sign.</h1>
             <p className="muted-text">
-              Connect a wallet to scan its token accounts. Empty ones get closed, the ones you keep
-              give back their extra rent. Your tokens never move.
+              Connect a wallet to check its token accounts. Empty ones get closed, the ones you keep
+              give back their extra rent. Your tokens never move. Or{" "}
+              <a href="/">check any address</a> first.
             </p>
           </div>
         )}
@@ -148,38 +117,35 @@ export default function Rent() {
           <p className="status mono">checking {short(owner)}…</p>
         )}
         {scan.status === "error" && (
-          <p className="status error mono" role="alert">
-            {scan.message}
-          </p>
+          <>
+            <p className="status error mono" role="alert">
+              Could not check this wallet. Try again in a moment.
+            </p>
+            <button className="btn secondary" onClick={() => setRescan((value) => value + 1)}>
+              <span>Check again</span>
+            </button>
+          </>
         )}
 
-        {owner && scan.status === "ready" && reclaims.length === 0 && (
+        {owner && nothing && (
           <div className="empty">
             <h1>Nothing to reclaim.</h1>
             <p className="muted-text">
-              {short(owner)} has no empty token accounts and no extra rent to pull. Check again
-              after Solana lowers rent again.
+              Checked {short(owner)}: no empty token accounts and no extra rent. Nothing is owed
+              here.
             </p>
           </div>
         )}
 
         {scan.status === "ready" && reclaims.length > 0 && (
           <>
-            <div className="dim mono">
-              <i />
-              <span>{started ? "came back to your wallet" : "comes back to your wallet"}</span>
-              <i />
-            </div>
-            <div className="amount">
-              {sol(started ? counted : total)}
-              <small className="mono">SOL</small>
-            </div>
-            {price !== null && (
-              <p className="usd mono">≈ {usd(started ? counted : total, price)}</p>
-            )}
-            <p className="caption mono">
-              {started ? `of ${sol(total)} SOL` : "your tokens stay where they are"}
-            </p>
+            <Amount
+              total={total}
+              returned={signing.returned}
+              started={signing.started}
+              price={price}
+              caption="your tokens stay where they are"
+            />
 
             <div className="stats">
               <div>
@@ -205,17 +171,6 @@ export default function Rent() {
                     : `${count(selected.length)} of ${count(reclaims.length)} selected`}
                 </span>
               </summary>
-              <div className="filters" role="group" aria-label="Filter accounts">
-                {FILTERS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    aria-pressed={filter === value}
-                    onClick={() => setFilter(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
               <div className="table">
                 <table className="mono">
                   <thead>
@@ -228,13 +183,13 @@ export default function Rent() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((reclaim) => (
+                    {reclaims.map((reclaim) => (
                       <tr key={reclaim.address}>
                         <td>
                           <input
                             type="checkbox"
                             checked={!excluded.has(reclaim.address)}
-                            onChange={() => toggle(reclaim.address)}
+                            onChange={() => signing.toggle(reclaim.address)}
                             disabled={locked}
                             aria-label={`Include ${short(reclaim.address)}`}
                           />
@@ -244,7 +199,7 @@ export default function Rent() {
                         </td>
                         <td>{short(reclaim.address)}</td>
                         <td>
-                          <span className={reclaim.action === "close" ? "tag close" : "tag"}>
+                          <span className="tag">
                             {reclaim.action === "close" ? "close" : "extra rent"}
                           </span>
                         </td>
@@ -270,7 +225,8 @@ export default function Rent() {
       {!nothing && (
         <SignPanel
           signing={signing}
-          show={scan.status === "ready" && selected.length > 0}
+          ready={scan.status === "ready" || !owner}
+          selected={selected.length}
           owner={owner}
           connectText="Connect the wallet you want to clean up."
           price={price}

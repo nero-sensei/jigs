@@ -1,14 +1,12 @@
+import { planMessages } from "@jigs/solana";
 import {
   type Address,
   type Instruction,
   type Lamports,
   type TransactionMessage,
   type TransactionSigner,
-  createClient,
-  flattenTransactionPlan,
   lamports,
 } from "@solana/kit";
-import { rpcTransactionPlanner } from "@solana/kit-plugin-rpc";
 
 export type Version = 0 | 1;
 
@@ -16,6 +14,13 @@ export interface Item {
   address: Address;
   lamports: Lamports;
   instruction: (signer: TransactionSigner) => Instruction;
+}
+
+export function landing(
+  status: { err: unknown; confirmationStatus: string | null } | null,
+): "landed" | "pending" | "missing" {
+  if (!status || status.err !== null) return "missing";
+  return status.confirmationStatus === "processed" ? "pending" : "landed";
 }
 
 export interface Batch<TMessage> {
@@ -44,12 +49,9 @@ export async function planBatches(
   version: Version,
   maxInstructionsPerTransaction: number,
 ) {
-  const client = createClient({ payer: signer }).use(
-    rpcTransactionPlanner({ version, maxInstructionsPerTransaction }),
-  );
-  const plan = await client.planTransactions(items.map((item) => item.instruction(signer)));
+  const instructions = items.map((item) => item.instruction(signer));
   return toBatches(
-    flattenTransactionPlan(plan).map((single) => single.message),
+    await planMessages(signer, instructions, version, maxInstructionsPerTransaction),
     items,
   );
 }

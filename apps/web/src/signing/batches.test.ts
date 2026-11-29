@@ -1,6 +1,6 @@
 import { type Address, getAddressDecoder, lamports } from "@solana/kit";
 import { expect, test } from "vite-plus/test";
-import { toBatches } from "./batches.ts";
+import { landing, toBatches } from "./batches.ts";
 
 const addressOf = (seed: number): Address =>
   getAddressDecoder().decode(new Uint8Array(32).fill(seed));
@@ -46,4 +46,15 @@ test("ignores instructions that are not reclaims", () => {
     item(1, 100n),
   ]);
   expect(batch?.lamports).toBe(0n);
+});
+
+test.each([
+  [null, "missing"],
+  [{ err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed" }, "missing"],
+  [{ err: null, confirmationStatus: "processed" }, "pending"],
+  [{ err: null, confirmationStatus: "confirmed" }, "landed"],
+  [{ err: null, confirmationStatus: "finalized" }, "landed"],
+  [{ err: null, confirmationStatus: null }, "landed"],
+] as const)("reads a signature status as %j -> %s", (status, expected) => {
+  expect(landing(status)).toBe(expected);
 });

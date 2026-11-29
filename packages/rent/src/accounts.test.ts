@@ -20,10 +20,11 @@ const run = (
   program: Address = TOKEN_PROGRAM_ADDRESS,
 ) => classify({ address: addressOf(9), program, balance, data, minimum: MINIMUM }, owner);
 
-const legacy = (seed: number, amount: bigint) => ({
+const legacy = (seed: number, amount: bigint, programOwner: Address = TOKEN_PROGRAM_ADDRESS) => ({
   pubkey: addressOf(seed),
   account: {
     lamports: OLD_RENT,
+    owner: programOwner,
     data: [getBase64Decoder().decode(tokenData({ amount })), "base64"],
   },
 });
@@ -43,15 +44,23 @@ describe("classify", () => {
     });
   });
 
-  test("ignores excess smaller than a signature fee", () => {
+  test("withdraws from 5_000 lamports of excess, not below", () => {
     expect(run(tokenData({ amount: 5n }), MINIMUM)).toBeNull();
     expect(run(tokenData({ amount: 5n }), lamports(MINIMUM + 4_999n))).toBeNull();
+    expect(run(tokenData({ amount: 5n }), lamports(MINIMUM + 5_000n))).toMatchObject({
+      action: "withdraw",
+      lamports: 5_000n,
+    });
   });
 
   test("never closes a frozen account but still withdraws its excess", () => {
     expect(run(frozen(0n))).toMatchObject({ action: "withdraw" });
     expect(run(frozen(5n))).toMatchObject({ action: "withdraw" });
+  });
+
+  test("reports an empty frozen account it cannot close, stays quiet about one holding tokens", () => {
     expect(run(frozen(0n), MINIMUM)).toMatchObject({ reason: "frozen" });
+    expect(run(frozen(5n), MINIMUM)).toBeNull();
   });
 
   test("skips an account owned by another wallet", () => {
@@ -80,6 +89,11 @@ describe("classify", () => {
     expect(run(wrapped(0n), MINIMUM)).toMatchObject({ action: "close", lamports: MINIMUM });
   });
 
+  test("skips an empty wrapped SOL account someone else may close", () => {
+    const data = tokenData({ isNative: some(MINIMUM), closeAuthority: some(addressOf(7)) });
+    expect(run(data, MINIMUM)).toMatchObject({ reason: "cannot close" });
+  });
+
   test.each([
     ["withheld transfer fees", { __kind: "TransferFeeAmount", withheldAmount: 3n }],
     [
@@ -100,6 +114,10 @@ describe("classify", () => {
         actualPendingBalanceCreditCounter: 0n,
       },
     ],
+    [
+      "confidential withheld fees",
+      { __kind: "ConfidentialTransferFeeAmount", withheldAmount: new Uint8Array(64) },
+    ],
   ] as const)("does not close a Token-2022 account with %s", (_label, extension) => {
     const data = tokenData({}, [extension]);
     expect(run(data, OLD_RENT, TOKEN_2022_PROGRAM_ADDRESS)).toMatchObject({ action: "withdraw" });
@@ -114,13 +132,14 @@ describe("classify", () => {
   });
 });
 
-test("findReclaims reads both programs and prices rent by each account's size", async () => {
+test("findReclaims reads both programs, prices rent by size and skips accounts another program owns", async () => {
   const programs: string[] = [];
   const sizes: bigint[] = [];
   const extended = {
     pubkey: addressOf(20),
     account: {
       lamports: OLD_RENT,
+      owner: TOKEN_2022_PROGRAM_ADDRESS,
       data: [
         getBase64Decoder().decode(tokenData({ amount: 1n }, [{ __kind: "ImmutableOwner" }])),
         "base64",
@@ -134,7 +153,7 @@ test("findReclaims reads both programs and prices rent by each account's size", 
         return {
           value:
             programId === TOKEN_PROGRAM_ADDRESS
-              ? [legacy(10, 0n), legacy(11, 4n), legacy(12, 0n)]
+              ? [legacy(10, 0n), legacy(11, 4n), legacy(12, 0n), legacy(13, 0n, addressOf(7))]
               : [extended],
         };
       },
@@ -153,11 +172,13 @@ test("findReclaims reads both programs and prices rent by each account's size", 
     [TOKEN_PROGRAM_ADDRESS, TOKEN_2022_PROGRAM_ADDRESS].toSorted(),
   );
   expect(sizes.toSorted((a, b) => Number(a - b))).toEqual([165n, 170n]);
-  expect(reclaims.map(({ action, lamports: amount }) => [action, amount])).toEqual([
-    ["close", OLD_RENT],
-    ["withdraw", OLD_RENT - (128n + 165n) * 5_080n],
-    ["close", OLD_RENT],
-    ["withdraw", OLD_RENT - (128n + 170n) * 5_080n],
+  expect(
+    reclaims.map(({ action, program, lamports: amount }) => [action, program, amount]),
+  ).toEqual([
+    ["close", TOKEN_PROGRAM_ADDRESS, OLD_RENT],
+    ["withdraw", TOKEN_PROGRAM_ADDRESS, OLD_RENT - (128n + 165n) * 5_080n],
+    ["close", TOKEN_PROGRAM_ADDRESS, OLD_RENT],
+    ["withdraw", TOKEN_2022_PROGRAM_ADDRESS, OLD_RENT - (128n + 170n) * 5_080n],
   ]);
-  expect(skipped).toEqual([]);
+  expect(skipped).toEqual([{ address: addressOf(13), mint: null, reason: "unreadable" }]);
 });

@@ -1,25 +1,9 @@
-import {
-  type GetProgramAccountsApi,
-  type Rpc,
-  getAddressDecoder,
-  getBase64Encoder,
-} from "@solana/kit";
+import type { GetProgramAccountsApi, Rpc } from "@solana/kit";
 import { base58Bytes, discriminatorFilter } from "./accounts.ts";
 import { type CctpVersion, PROGRAMS, RENT_PAYER_OFFSET } from "./constants.ts";
 
 const BUCKETS = 256;
 const ATTEMPTS = 5;
-
-export interface Totals {
-  accounts: number;
-  lamports: bigint;
-  wallets: number;
-}
-
-interface Options {
-  pauseMs?: number;
-  log?: (line: string) => void;
-}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -49,35 +33,28 @@ async function bucket(rpc: Rpc<GetProgramAccountsApi>, version: CctpVersion, pre
   }
 }
 
-async function countVersion(
-  rpc: Rpc<GetProgramAccountsApi>,
-  version: CctpVersion,
-  { pauseMs = 250, log = () => {} }: Options,
-) {
+async function countVersion(rpc: Rpc<GetProgramAccountsApi>, version: CctpVersion) {
   const payers = new Set<string>();
   let accounts = 0;
   let lamports = 0n;
 
   for (let prefix = 0; prefix < BUCKETS; prefix++) {
     for (const { account } of await bucket(rpc, version, prefix)) {
-      payers.add(getAddressDecoder().decode(getBase64Encoder().encode(account.data[0])));
+      payers.add(account.data[0]);
       accounts += 1;
       lamports += account.lamports;
     }
-    if ((prefix + 1) % 32 === 0)
-      log(`${version} ${prefix + 1}/${BUCKETS} buckets, ${accounts} accounts`);
-    await sleep(pauseMs);
+    if ((prefix + 1) % 32 === 0) {
+      console.error(`${version} ${prefix + 1}/${BUCKETS} buckets, ${accounts} accounts`);
+    }
+    await sleep(250);
   }
 
   return { accounts, lamports, payers };
 }
 
-export async function countOpenAccounts(
-  rpc: Rpc<GetProgramAccountsApi>,
-  options: Options = {},
-): Promise<Record<CctpVersion | "total", Totals>> {
-  const v1 = await countVersion(rpc, "v1", options);
-  const v2 = await countVersion(rpc, "v2", options);
+export async function countOpenAccounts(rpc: Rpc<GetProgramAccountsApi>) {
+  const [v1, v2] = await Promise.all([countVersion(rpc, "v1"), countVersion(rpc, "v2")]);
 
   const accounts = v1.accounts + v2.accounts;
   if (accounts === 0) throw new Error("counted zero accounts, refusing to report");

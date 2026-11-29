@@ -15,7 +15,6 @@
     "@solana/kit": "catalog:"
   },
   "devDependencies": {
-    "@solana/kit-plugin-rpc": "catalog:",
     "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }

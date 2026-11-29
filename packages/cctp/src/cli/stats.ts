@@ -1,5 +1,5 @@
 import { createSolanaRpc } from "@solana/kit";
-import { countOpenAccounts } from "../index.ts";
+import { countOpenAccounts } from "../count.ts";
 
 const rpcUrl = process.env.RPC_URL;
 if (!rpcUrl) {
@@ -7,9 +7,7 @@ if (!rpcUrl) {
   process.exit(1);
 }
 
-const totals = await countOpenAccounts(createSolanaRpc(rpcUrl), {
-  log: (line) => console.error(line),
-});
+const totals = await countOpenAccounts(createSolanaRpc(rpcUrl));
 
 console.log(
   JSON.stringify(

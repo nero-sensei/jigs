@@ -1,5 +1,4 @@
-export * from "./accounts.ts";
-export * from "./attest.ts";
-export * from "./constants.ts";
-export * from "./count.ts";
-export * from "./instruction.ts";
+export { type EventAccount, findEventAccounts, isUnlocked } from "./accounts.ts";
+export { type Attestation, fetchAttestation } from "./attest.ts";
+export { MAX_RECLAIMS_PER_TRANSACTION } from "./constants.ts";
+export { getReclaimInstruction } from "./instruction.ts";

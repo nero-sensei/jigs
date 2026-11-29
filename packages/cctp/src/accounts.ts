@@ -11,13 +11,16 @@ import {
 } from "@solana/kit";
 import {
   type CctpVersion,
-  CREATED_AT_OFFSET,
   MESSAGE_SENT_DISCRIMINATOR,
   PROGRAMS,
-  RECLAIM_WINDOW_SECONDS,
   RENT_PAYER_OFFSET,
-  VERSIONS,
 } from "./constants.ts";
+
+const VERSIONS: readonly CctpVersion[] = ["v1", "v2"];
+const CREATED_AT_OFFSET = 40;
+const RECLAIM_WINDOW_SECONDS = 432_000;
+// the cluster clock can lag wall time, so wait this long past unlocksAt
+const UNLOCK_MARGIN_SECONDS = 120;
 
 export interface EventAccount {
   address: Address;
@@ -69,7 +72,7 @@ export function decodeEventAccount(
 }
 
 export function isUnlocked(account: EventAccount, now = Math.floor(Date.now() / 1000)): boolean {
-  return account.unlocksAt === null || now >= account.unlocksAt;
+  return account.unlocksAt === null || now >= account.unlocksAt + UNLOCK_MARGIN_SECONDS;
 }
 
 export async function findEventAccounts(

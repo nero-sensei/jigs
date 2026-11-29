@@ -12,7 +12,6 @@
   --hole: #c9ced5;
   --blue: #2140c9;
   --blue-soft: #dee2f2;
-  --ok: #1f7a4d;
   --error: #b42318;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   color-scheme: light;
@@ -27,7 +26,6 @@
   --hole: #0b0c0e;
   --blue: #7f95ff;
   --blue-soft: #242a39;
-  --ok: #5fcf95;
   --error: #ff7a6b;
   color-scheme: dark;
 }
@@ -83,5 +81,12 @@ button {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
 }

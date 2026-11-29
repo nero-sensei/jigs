@@ -8,5 +8,7 @@ import Base from "../layouts/Base.astro";
   description="Close empty token accounts and pull the extra rent out of the ones you keep. Works with any Solana wallet, hardware too."
   crumb="J-01 rent"
 >
-  <Rent client:only="react" />
+  <Rent client:only="preact">
+    <p class="status mono" slot="fallback">loading…</p>
+  </Rent>
 </Base>

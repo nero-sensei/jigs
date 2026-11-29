@@ -1,13 +1,11 @@
+import { planMessages } from "@jigs/solana";
 import {
   AccountRole,
-  createClient,
   createNoopSigner,
-  flattenTransactionPlan,
   getTransactionMessageSize,
   getTransactionMessageSizeLimit,
   lamports,
 } from "@solana/kit";
-import { rpcTransactionPlanner } from "@solana/kit-plugin-rpc";
 import { TOKEN_2022_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token-2022";
 import { describe, expect, test } from "vite-plus/test";
 import type { Reclaim } from "./accounts.ts";
@@ -66,17 +64,8 @@ describe("transaction packing", () => {
     ),
   );
 
-  const plan = async (version: 0 | 1) => {
-    const client = createClient({ payer: signer }).use(
-      rpcTransactionPlanner({
-        version,
-        maxInstructionsPerTransaction: MAX_RECLAIMS_PER_TRANSACTION,
-      }),
-    );
-    return flattenTransactionPlan(await client.planTransactions(reclaims)).map(
-      (single) => single.message,
-    );
-  };
+  const plan = (version: 0 | 1) =>
+    planMessages(signer, reclaims, version, MAX_RECLAIMS_PER_TRANSACTION);
 
   test.each([0, 1] as const)(
     "v%i keeps every reclaim and stays inside size and account limits",

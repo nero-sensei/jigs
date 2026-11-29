@@ -16,8 +16,8 @@ export const sol = (value: Lamports) => formatDecimalFixedPoint(sol4, lamportsTo
 export const solPrecise = (value: Lamports) => formatDecimalFixedPoint(sol6, lamportsToSol(value));
 const dollars = new Intl.NumberFormat("en", { style: "currency", currency: "USD" });
 
-export function usd(value: Lamports, price: number): string {
-  const cents = (value * BigInt(Math.round(price * 1e6))) / 10n ** 13n;
+export function usd(value: Lamports, microUsdPerSol: bigint): string {
+  const cents = (value * microUsdPerSol) / 10n ** 13n;
   return cents === 0n && value > 0n ? "<$0.01" : dollars.format(Number(cents) / 100);
 }
 

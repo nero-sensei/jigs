@@ -1,8 +1,12 @@
-import { getBase64Decoder, lamports } from "@solana/kit";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { utf8ToBytes } from "@noble/hashes/utils.js";
+import { getBase58Decoder, getBase64Decoder, lamports } from "@solana/kit";
 import { describe, expect, test } from "vite-plus/test";
 import { decodeEventAccount, findEventAccounts, isUnlocked } from "./accounts.ts";
-import { PROGRAMS, RECLAIM_WINDOW_SECONDS } from "./constants.ts";
+import { PROGRAMS } from "./constants.ts";
 import { addressOf, eventAccount, payer, rawAccount } from "./fixtures.ts";
+
+const FIVE_DAYS = 5 * 24 * 60 * 60;
 
 describe("decodeEventAccount", () => {
   test("reads the rent payer and message of a v1 account", () => {
@@ -16,7 +20,7 @@ describe("decodeEventAccount", () => {
     const account = eventAccount("v2", 1, 1_700_000_000n);
     expect(account.rentPayer).toBe(payer);
     expect(account.message).toHaveLength(376);
-    expect(account.unlocksAt).toBe(1_700_000_000 + RECLAIM_WINDOW_SECONDS);
+    expect(account.unlocksAt).toBe(1_700_000_000 + FIVE_DAYS);
   });
 
   test("rejects a message cut short", () => {
@@ -34,14 +38,15 @@ describe("decodeEventAccount", () => {
   });
 });
 
-test("v1 is always unlocked, v2 unlocks exactly at the boundary", () => {
+test("v1 is always unlocked, v2 only two minutes past its unlock time", () => {
   const v2 = eventAccount("v2", 1, 1_000_000n);
   expect(isUnlocked(eventAccount("v1"), 0)).toBe(true);
-  expect(isUnlocked(v2, v2.unlocksAt! - 1)).toBe(false);
-  expect(isUnlocked(v2, v2.unlocksAt!)).toBe(true);
+  expect(isUnlocked(v2, v2.unlocksAt!)).toBe(false);
+  expect(isUnlocked(v2, v2.unlocksAt! + 119)).toBe(false);
+  expect(isUnlocked(v2, v2.unlocksAt! + 120)).toBe(true);
 });
 
-test("findEventAccounts asks both programs for this wallet's accounts only", async () => {
+test("findEventAccounts asks both programs for this wallet's MessageSent accounts only", async () => {
   const calls: { program: string; filters: unknown }[] = [];
   const rpc = {
     getProgramAccounts: (program: string, config: { filters: unknown }) => ({
@@ -61,10 +66,19 @@ test("findEventAccounts asks both programs for this wallet's accounts only", asy
 
   const accounts = await findEventAccounts(rpc as never, payer);
 
+  const messageSent = getBase58Decoder().decode(
+    sha256(utf8ToBytes("account:MessageSent")).subarray(0, 8),
+  );
   expect(calls.map((call) => call.program).toSorted()).toEqual(
-    [PROGRAMS.v1.program, PROGRAMS.v2.program].toSorted(),
+    [
+      "CCTPmbSD7gX1bxKPAmg77w8oFzNFpaQiQUWD43TKaecd",
+      "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC",
+    ].toSorted(),
   );
   for (const { filters } of calls) {
+    expect(filters).toContainEqual({
+      memcmp: { offset: 0n, bytes: messageSent, encoding: "base58" },
+    });
     expect(filters).toContainEqual({ memcmp: { offset: 8n, bytes: payer, encoding: "base58" } });
   }
   expect(

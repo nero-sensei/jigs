@@ -21,11 +21,11 @@ test("says account for one", () => {
 });
 
 test("converts to dollars without ever rounding up", () => {
-  expect(usd(lamports(614_700_000n), 70.78)).toBe("$43.50");
-  expect(usd(lamports(1_234_000_000_000n), 70.78)).toBe("$87,342.52");
+  expect(usd(lamports(614_700_000n), 70_780_000n)).toBe("$43.50");
+  expect(usd(lamports(1_234_000_000_000n), 70_780_000n)).toBe("$87,342.52");
 });
 
 test("shows tiny amounts as under a cent, and nothing as zero", () => {
-  expect(usd(lamports(100n), 70.78)).toBe("<$0.01");
-  expect(usd(lamports(0n), 70.78)).toBe("$0.00");
+  expect(usd(lamports(100n), 70_780_000n)).toBe("<$0.01");
+  expect(usd(lamports(0n), 70_780_000n)).toBe("$0.00");
 });

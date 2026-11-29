@@ -1,7 +1,7 @@
 import { findEventAccounts, isUnlocked } from "@jigs/cctp";
 import { findReclaims } from "@jigs/rent";
 import { type Address, type Lamports, lamports } from "@solana/kit";
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
 import { accounts, short, sol, usd } from "../format.ts";
 import { rpc } from "../rpc.ts";
 import "./rack.css";
@@ -13,7 +13,7 @@ interface Found {
 
 type Result = Found | "checking" | "failed";
 
-export type JigId = "rent" | "cctp";
+type JigId = "rent" | "cctp";
 
 const found = (items: { lamports: Lamports }[]): Found => ({
   total: lamports(items.reduce((sum, item) => sum + item.lamports, 0n)),
@@ -73,7 +73,7 @@ export function useChecks(
   return results;
 }
 
-function FoundLine({ result, price }: { result: Result | undefined; price: number | null }) {
+function FoundLine({ result, price }: { result: Result | undefined; price: bigint | null }) {
   if (result === undefined) return null;
   if (result === "checking") return <div className="found pending mono">checking…</div>;
   if (result === "failed") return <div className="found none mono">could not check</div>;
@@ -99,7 +99,7 @@ export function Plates({
   results: ReadonlyMap<JigId, Result>;
   wallet: Address | null;
   except: JigId | null;
-  price: number | null;
+  price: bigint | null;
 }) {
   return (
     <section className="rack">
@@ -107,12 +107,11 @@ export function Plates({
         <a
           key={jig.id}
           className="plate"
-          href={wallet && results.has(jig.id) ? `${jig.path}?wallet=${wallet}` : jig.path}
+          href={wallet ? `${jig.path}?wallet=${wallet}` : jig.path}
           aria-labelledby={`${jig.id}-title`}
         >
           <div className="no mono">
             <span>{jig.no}</span>
-            <span className="live">● live</span>
           </div>
           <h2 className="wide" id={`${jig.id}-title`}>
             {jig.title}
@@ -121,12 +120,6 @@ export function Plates({
           <div aria-live="polite">
             <FoundLine result={results.get(jig.id)} price={price} />
           </div>
-          <dl className="spec mono">
-            <div>
-              <dt>chain</dt>
-              <dd>solana</dd>
-            </div>
-          </dl>
         </a>
       ))}
     </section>
@@ -140,7 +133,7 @@ export function OtherJigs({
 }: {
   wallet: Address;
   except: JigId;
-  price: number | null;
+  price: bigint | null;
 }) {
   const results = useChecks(wallet, except, 0);
   return (

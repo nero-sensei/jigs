@@ -4,7 +4,7 @@ import { parsePrice } from "./price.ts";
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 
 test("reads the SOL price from Jupiter's response", () => {
-  expect(parsePrice({ [SOL_MINT]: { usdPrice: 70.78 } })).toBe(70.78);
+  expect(parsePrice({ [SOL_MINT]: { usdPrice: 70.78 } })).toBe(70_780_000n);
 });
 
 test.each([
