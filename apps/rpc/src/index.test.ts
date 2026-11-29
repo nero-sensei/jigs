@@ -8,6 +8,7 @@ let allow = true;
 const env: Env = {
   RPC_URLS: UPSTREAMS.join(","),
   ALLOWED_ORIGINS: `${ORIGIN},http://localhost:4321`,
+  UPSTREAM_ORIGIN: "https://upstream-origin.example",
   LIMITER: { limit: async () => ({ success: allow }) },
 };
 
@@ -88,11 +89,13 @@ describe("forwarding", () => {
     expect(await response.json()).toEqual({ jsonrpc: "2.0", id: 1, result: 7 });
   });
 
-  test("tells the upstream which allowed origin is calling, so keys can be domain locked", async () => {
-    await call(rpc("getBalance"), { headers: { cookie: "session=1" } });
+  test("presents the configured origin upstream, never the caller's", async () => {
+    await call(rpc("getBalance"), {
+      headers: { origin: "http://localhost:4321", cookie: "session=1" },
+    });
     const sent = new Headers(upstream.mock.calls[0]?.[1]?.headers);
     expect([...sent.keys()].toSorted()).toEqual(["content-type", "origin"]);
-    expect(sent.get("origin")).toBe(ORIGIN);
+    expect(sent.get("origin")).toBe(env.UPSTREAM_ORIGIN);
   });
 
   test("rotates the starting upstream between requests", async () => {
@@ -142,6 +145,7 @@ describe("forwarding", () => {
     const sent = new Headers(init?.headers);
     expect(UPSTREAMS).toContain(url);
     expect([...sent.keys()].toSorted()).toEqual(["origin", "sec-websocket-key", "upgrade"]);
+    expect(sent.get("origin")).toBe(env.UPSTREAM_ORIGIN);
     expect(response.status).toBe(502);
     expect(await response.text()).not.toMatch(/secret|example/);
   });
@@ -151,6 +155,23 @@ describe("forwarding", () => {
     const response = await call(null, { method: "GET", headers: { upgrade: "websocket" } });
     expect(response.status).toBe(502);
     expect(new Set(calledUrls())).toEqual(new Set(UPSTREAMS));
+  });
+
+  test("allows getTokenAccountsByOwner, which the rent tool calls", async () => {
+    expect((await call(rpc("getTokenAccountsByOwner"))).status).toBe(200);
+  });
+
+  test("refuses to proxy without an upstream origin", async () => {
+    const response = await worker.fetch(
+      new Request("https://rpc.jigs.fyi/", {
+        method: "POST",
+        body: JSON.stringify(rpc("getBalance")),
+        headers: { origin: ORIGIN },
+      }),
+      { ...env, UPSTREAM_ORIGIN: "" },
+    );
+    expect(response.status).toBe(503);
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   test("allows getProgramAccounts with a memcmp filter", async () => {

@@ -1,16 +1,20 @@
 import { rejection, subscriptions, track } from "./subscriptions.ts";
 
-function websocketHeaders(request: Request): Headers {
-  const headers = new Headers({ upgrade: "websocket" });
-  for (const name of ["origin", "sec-websocket-key", "sec-websocket-version"]) {
+function websocketHeaders(request: Request, origin: string): Headers {
+  const headers = new Headers({ upgrade: "websocket", origin });
+  for (const name of ["sec-websocket-key", "sec-websocket-version"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
   return headers;
 }
 
-export async function proxyWebSocket(upstream: string, request: Request): Promise<Response | null> {
-  const response = await fetch(upstream, { headers: websocketHeaders(request) });
+export async function proxyWebSocket(
+  upstream: string,
+  request: Request,
+  origin: string,
+): Promise<Response | null> {
+  const response = await fetch(upstream, { headers: websocketHeaders(request, origin) });
   const remote = response.webSocket;
   if (!remote) {
     await response.body?.cancel();

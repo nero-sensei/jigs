@@ -10,6 +10,7 @@ const ALLOWED = new Set([
   "getSignatureStatuses",
   "getSignaturesForAddress",
   "getSlot",
+  "getTokenAccountsByOwner",
   "isBlockhashValid",
   "sendTransaction",
   "simulateTransaction",

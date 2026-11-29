@@ -105,7 +105,8 @@ describe("transaction packing", () => {
     },
   );
 
-  test("v1 fits 150 reclaims in 3 signatures", async () => {
-    expect(await plan(1)).toHaveLength(3);
+  test("v1 fits 61 reclaims per signature across both token programs", async () => {
+    const messages = await plan(1);
+    expect(messages.map((message) => message.instructions.length)).toEqual([61, 61, 28]);
   });
 });

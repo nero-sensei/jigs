@@ -8,6 +8,7 @@
   "routes": [{ "pattern": "rpc.jigs.fyi", "custom_domain": true }],
   "vars": {
     "ALLOWED_ORIGINS": "https://jigs.fyi",
+    "UPSTREAM_ORIGIN": "https://jigs.fyi",
   },
   "ratelimits": [
     {

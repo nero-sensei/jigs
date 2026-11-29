@@ -12,3 +12,4 @@ dist/
 .pi/
 skills-lock.json
 worker-configuration.d.ts
+.astro/

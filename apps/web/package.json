@@ -1,0 +1,26 @@
+{
+  "name": "@jigs/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@astrojs/react": "catalog:",
+    "@fontsource-variable/archivo": "catalog:",
+    "@fontsource/ibm-plex-mono": "catalog:",
+    "@jigs/rent": "workspace:*",
+    "@solana/kit": "catalog:",
+    "astro": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
