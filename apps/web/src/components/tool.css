@@ -14,6 +14,18 @@
 .main {
   min-height: 360px;
 }
+.solo {
+  grid-template-columns: 1fr;
+}
+.solo .main {
+  min-height: 0;
+}
+.others {
+  grid-column: 1 / -1;
+}
+.others .rack {
+  padding: 12px 0 0;
+}
 .side {
   position: sticky;
   top: 24px;

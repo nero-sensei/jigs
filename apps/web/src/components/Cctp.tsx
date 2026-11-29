@@ -18,6 +18,7 @@ import type { Item } from "../signing/batches.ts";
 import SignPanel from "../signing/SignPanel.tsx";
 import { useSigning } from "../signing/useSigning.ts";
 import { initialWallet, walletClient } from "../wallet.ts";
+import { OtherJigs } from "./Plates.tsx";
 import "./tool.css";
 
 const CIRCLE_CONCURRENCY = 4;
@@ -144,6 +145,8 @@ export default function Cctp() {
   const later = found.length - ready.length;
   const failed = [...checks.values()].filter((check) => check === "failed").length;
 
+  const nothing = owner !== null && scan.status === "ready" && !checking && ready.length === 0;
+
   function toggle(account: Address) {
     if (locked) return;
     signing.unstop();
@@ -156,7 +159,7 @@ export default function Cctp() {
   }
 
   return (
-    <section className="flow">
+    <section className={nothing ? "flow solo" : "flow"}>
       <div className="panel main">
         {!owner && (
           <div className="empty">
@@ -186,18 +189,18 @@ export default function Cctp() {
           <div className="empty">
             <h1>Nothing to reclaim.</h1>
             <p className="muted-text">
-              {short(owner)} has no bridge accounts holding SOL. They only appear after you send
-              USDC out of Solana.
+              Checked {short(owner)} for bridge accounts. None are holding your SOL. They only
+              appear after you send USDC out of Solana.
             </p>
           </div>
         )}
 
-        {scan.status === "ready" && found.length > 0 && !checking && ready.length === 0 && (
+        {owner && nothing && found.length > 0 && (
           <div className="empty">
             <h1>Nothing to close yet.</h1>
             <p className="muted-text">
-              Circle keeps new bridge accounts open for 5 days and only signed ones can be closed.
-              Come back after the unlock date.
+              Checked {short(owner)}. Circle keeps new bridge accounts open for 5 days and only
+              signed ones can be closed. Come back after the unlock date.
             </p>
           </div>
         )}
@@ -303,14 +306,18 @@ export default function Cctp() {
         )}
       </div>
 
-      <SignPanel
-        signing={signing}
-        show={scan.status === "ready" && selected.length > 0}
-        owner={owner}
-        connectText="Connect the wallet that sent your USDC."
-        price={price}
-        onRescan={() => setRescan((value) => value + 1)}
-      />
+      {owner && nothing && <OtherJigs wallet={owner} except="cctp" price={price} />}
+
+      {!nothing && (
+        <SignPanel
+          signing={signing}
+          show={scan.status === "ready" && selected.length > 0}
+          owner={owner}
+          connectText="Connect the wallet that sent your USDC."
+          price={price}
+          onRescan={() => setRescan((value) => value + 1)}
+        />
+      )}
     </section>
   );
 }

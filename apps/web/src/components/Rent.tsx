@@ -17,6 +17,7 @@ import SignPanel from "../signing/SignPanel.tsx";
 import { useSigning } from "../signing/useSigning.ts";
 import { type TokenInfo, useTokens } from "../tokens.ts";
 import { initialWallet, walletClient } from "../wallet.ts";
+import { OtherJigs } from "./Plates.tsx";
 import "./tool.css";
 import "./rent.css";
 
@@ -127,10 +128,11 @@ export default function Rent() {
   const reclaims = scan.status === "ready" ? scan.reclaims : [];
   const closing = selected.filter((reclaim) => reclaim.action === "close").length;
   const tokens = useTokens(reclaims.map((reclaim) => reclaim.mint));
+  const nothing = owner !== null && scan.status === "ready" && reclaims.length === 0;
   const rows = reclaims.filter((reclaim) => filter === "all" || reclaim.action === filter);
 
   return (
-    <section className="flow">
+    <section className={nothing ? "flow solo" : "flow"}>
       <div className="panel main">
         {!owner && (
           <div className="empty">
@@ -263,14 +265,18 @@ export default function Rent() {
         )}
       </div>
 
-      <SignPanel
-        signing={signing}
-        show={scan.status === "ready" && selected.length > 0}
-        owner={owner}
-        connectText="Connect the wallet you want to clean up."
-        price={price}
-        onRescan={() => setRescan((value) => value + 1)}
-      />
+      {owner && nothing && <OtherJigs wallet={owner} except="rent" price={price} />}
+
+      {!nothing && (
+        <SignPanel
+          signing={signing}
+          show={scan.status === "ready" && selected.length > 0}
+          owner={owner}
+          connectText="Connect the wallet you want to clean up."
+          price={price}
+          onRescan={() => setRescan((value) => value + 1)}
+        />
+      )}
     </section>
   );
 }
