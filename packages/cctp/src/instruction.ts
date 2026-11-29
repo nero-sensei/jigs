@@ -1,8 +1,5 @@
 import {
-  type AccountMeta,
   AccountRole,
-  type AccountSignerMeta,
-  type Instruction,
   type TransactionSigner,
   addEncoderSizePrefix,
   fixEncoderSize,
@@ -12,7 +9,9 @@ import {
 } from "@solana/kit";
 import type { EventAccount } from "./accounts.ts";
 import type { Attestation } from "./attest.ts";
-import { PROGRAMS, RECLAIM_DISCRIMINATOR } from "./constants.ts";
+import { PROGRAMS } from "./constants.ts";
+
+const RECLAIM_DISCRIMINATOR = new Uint8Array([94, 198, 180, 159, 131, 236, 15, 174]);
 
 const discriminator = fixEncoderSize(getBytesEncoder(), RECLAIM_DISCRIMINATOR.length);
 const sizePrefixed = addEncoderSizePrefix(getBytesEncoder(), getU32Encoder());
@@ -30,21 +29,20 @@ export function getReclaimInstruction(
   account: EventAccount,
   { attestation, destinationMessage }: Attestation,
   rentPayer: TransactionSigner,
-): Instruction<string, readonly (AccountMeta | AccountSignerMeta)[]> {
+) {
   if (rentPayer.address !== account.rentPayer) {
     throw new Error(
       `${account.address}: rent payer is ${account.rentPayer}, not ${rentPayer.address}`,
     );
   }
-
-  let data;
-  if (account.version === "v1") {
-    data = v1Data.encode({ discriminator: RECLAIM_DISCRIMINATOR, attestation });
-  } else if (destinationMessage) {
-    data = v2Data.encode({ discriminator: RECLAIM_DISCRIMINATOR, attestation, destinationMessage });
-  } else {
+  if (account.version === "v2" && !destinationMessage) {
     throw new Error(`${account.address}: v2 reclaim needs a destination message`);
   }
+
+  const data =
+    account.version === "v2" && destinationMessage
+      ? v2Data.encode({ discriminator: RECLAIM_DISCRIMINATOR, attestation, destinationMessage })
+      : v1Data.encode({ discriminator: RECLAIM_DISCRIMINATOR, attestation });
 
   const { program, state } = PROGRAMS[account.version];
   return {

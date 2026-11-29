@@ -1,6 +1,6 @@
 import { type Address, address, isAddress } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
 import { useSolPrice } from "../price.ts";
 import { walletClient } from "../wallet.ts";
 import { Plates, useChecks } from "./Plates.tsx";
@@ -21,7 +21,7 @@ export default function Rack() {
     run(connected);
   }, [connected]);
 
-  function onSubmit(event: FormEvent) {
+  function onSubmit(event: Event) {
     event.preventDefault();
     run(input.trim());
   }
@@ -38,7 +38,7 @@ export default function Rack() {
   function onChange(value: string) {
     setInput(value);
     setError(null);
-    if (!checking) setChecked(null);
+    setChecked(null);
   }
 
   return (
@@ -46,13 +46,13 @@ export default function Rack() {
       <form className="check" onSubmit={onSubmit}>
         <input
           value={input}
-          onChange={(event) => onChange(event.target.value)}
+          onInput={(event) => onChange(event.currentTarget.value)}
           placeholder="Paste a Solana address to check it"
           aria-label="Wallet address"
           aria-invalid={error !== null}
           aria-describedby={error ? "check-error" : undefined}
-          spellCheck={false}
-          autoComplete="off"
+          spellcheck={false}
+          autocomplete="off"
           readOnly={checking}
         />
         <button className="ghost" type="submit" disabled={checking}>

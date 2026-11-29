@@ -1,4 +1,3 @@
-import { lamports } from "@solana/kit";
 import WalletButton from "../components/WalletButton.tsx";
 import { short, sol, usd } from "../format.ts";
 import type { Signing } from "./useSigning.ts";
@@ -7,20 +6,26 @@ import "./signing.css";
 
 export default function SignPanel({
   signing,
-  show,
+  ready,
+  selected,
   owner,
   connectText,
   price,
   onRescan,
 }: {
   signing: Signing;
-  show: boolean;
+  ready: boolean;
+  selected: number;
   owner: string | null;
   connectText: string;
-  price: number | null;
+  price: bigint | null;
   onRescan: () => void;
 }) {
-  const { batches, run, landed, next, started, returned, version } = signing;
+  const { batches, run, landed, next, started, returned } = signing;
+  const amount = batches?.[next]?.lamports;
+
+  if (signing.connected && !ready) return null;
+
   return (
     <aside className="side">
       <div className="panel">
@@ -31,7 +36,11 @@ export default function SignPanel({
           </div>
         )}
 
-        {signing.connected && show && (
+        {signing.connected && selected === 0 && !started && (
+          <p className="muted-text">Tick at least one account to sign.</p>
+        )}
+
+        {signing.connected && (selected > 0 || started) && (
           <>
             <div className="label mono" aria-live="polite">
               <span>signing</span>
@@ -58,23 +67,23 @@ export default function SignPanel({
                 ))}
               </div>
             )}
-            {run.status === "done" ||
-            run.status === "stopped" ||
-            signing.lowBalance ||
-            signing.failed ? (
+            {(run.status === "done" ||
+              run.status === "stopped" ||
+              signing.lowBalance ||
+              signing.failed) && (
               <button className="btn secondary" onClick={onRescan}>
-                <span>Scan again</span>
+                <span>Check again</span>
                 {started && (
                   <span className="mono">
                     {sol(returned)} SOL back{price !== null && ` · ${usd(returned, price)}`}
                   </span>
                 )}
               </button>
-            ) : null}
+            )}
             {run.status !== "done" && (
               <button
                 className="btn"
-                disabled={!signing.signer || !batches || signing.busy || signing.lowBalance}
+                disabled={!signing.canSign || !batches || signing.busy || signing.lowBalance}
                 onClick={signing.sign}
               >
                 <span>
@@ -86,20 +95,21 @@ export default function SignPanel({
                         ? `Continue with ${next + 1} of ${batches.length}`
                         : `Sign ${next + 1} of ${batches.length}`}
                 </span>
-                <span className="mono">
-                  {sol(batches?.[next]?.lamports ?? lamports(0n))} SOL
-                  {price !== null && ` · ${usd(batches?.[next]?.lamports ?? lamports(0n), price)}`}
-                </span>
+                {amount !== undefined && (
+                  <span className="mono">
+                    {sol(amount)} SOL{price !== null && ` · ${usd(amount, price)}`}
+                  </span>
+                )}
               </button>
             )}
             {signing.failed && (
               <p className="status error mono" role="alert">
-                Could not prepare the signatures. Scan again.
+                Could not prepare the signatures. Check again.
               </p>
             )}
             {signing.lowBalance && (
               <p className="status error mono" role="alert">
-                Add a little SOL to pay the first network fee. 0.0001 SOL is enough.
+                Add a little SOL to pay the network fee. 0.0001 SOL is plenty.
               </p>
             )}
             {run.status === "stopped" && (
@@ -107,18 +117,12 @@ export default function SignPanel({
                 {run.message}
               </p>
             )}
-            {run.status === "stopped" && version === 1 && landed.length === 0 && (
-              <button
-                className="btn secondary"
-                onClick={() => {
-                  signing.split();
-                  onRescan();
-                }}
-              >
+            {run.status === "stopped" && signing.version === 1 && !signing.locked && (
+              <button className="btn secondary" onClick={signing.split}>
                 <span>Split into smaller signatures</span>
               </button>
             )}
-            {landed.length > 0 && (
+            {started && (
               <ol className="steps">
                 {landed.slice(-5).map((item) => (
                   <li key={item.signature} className="step">

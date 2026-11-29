@@ -30,12 +30,12 @@ describe("friendlyError", () => {
           {} as never,
         ),
       ),
-      /changed since the scan/,
+      /changed since the check/,
     ],
     [
       "a program error",
       failedSend(new SolanaError(SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM, { code: 17, index: 0 })),
-      /changed since the scan/,
+      /changed since the check/,
     ],
     [
       "no SOL for fees",

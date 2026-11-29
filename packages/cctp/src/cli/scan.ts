@@ -1,13 +1,5 @@
-import {
-  type Instruction,
-  address,
-  createNoopSigner,
-  createSolanaRpc,
-  decimalFixedPointToString,
-  lamports,
-  lamportsToSol,
-} from "@solana/kit";
-import { printPlan } from "@jigs/solana";
+import { type Instruction, decimalFixedPointToString, lamports, lamportsToSol } from "@solana/kit";
+import { printPlan, scanArgs } from "@jigs/solana/cli";
 import {
   MAX_RECLAIMS_PER_TRANSACTION,
   fetchAttestation,
@@ -16,17 +8,7 @@ import {
   isUnlocked,
 } from "../index.ts";
 
-const rpcUrl = process.env.RPC_URL;
-const [wallet] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-const simulate = process.argv.includes("--simulate");
-
-if (!rpcUrl || !wallet) {
-  console.error("usage: RPC_URL=<url> node src/cli/scan.ts <wallet> [--simulate]");
-  process.exit(1);
-}
-
-const rpc = createSolanaRpc(rpcUrl);
-const owner = createNoopSigner(address(wallet));
+const { rpc, owner, simulate } = scanArgs();
 const accounts = await findEventAccounts(rpc, owner.address);
 const total = lamports(accounts.reduce((sum, account) => sum + account.lamports, 0n));
 
@@ -47,7 +29,4 @@ for (const account of accounts) {
 
 if (instructions.length === 0) process.exit(0);
 
-await printPlan(rpc, owner, instructions, {
-  maxInstructionsPerTransaction: MAX_RECLAIMS_PER_TRANSACTION,
-  simulate,
-});
+await printPlan(rpc, owner, instructions, MAX_RECLAIMS_PER_TRANSACTION, simulate);

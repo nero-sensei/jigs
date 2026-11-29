@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
+import { isRecord } from "./json.ts";
 
 export interface TokenInfo {
   symbol: string;
@@ -8,9 +9,6 @@ export interface TokenInfo {
 
 const URL = "https://lite-api.jup.ag/tokens/v2/search?query=";
 const CHUNK = 100;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 export function parseTokens(body: unknown): Map<string, TokenInfo> {
   const tokens = new Map<string, TokenInfo>();
@@ -27,15 +25,20 @@ export function parseTokens(body: unknown): Map<string, TokenInfo> {
 }
 
 async function fetchTokens(mints: string[]): Promise<Map<string, TokenInfo>> {
-  const tokens = new Map<string, TokenInfo>();
-  for (let start = 0; start < mints.length; start += CHUNK) {
-    try {
-      const response = await fetch(URL + mints.slice(start, start + CHUNK).join(","));
-      if (!response.ok) continue;
-      for (const [mint, token] of parseTokens(await response.json())) tokens.set(mint, token);
-    } catch {}
-  }
-  return tokens;
+  const chunks = Array.from({ length: Math.ceil(mints.length / CHUNK) }, (_, index) =>
+    mints.slice(index * CHUNK, (index + 1) * CHUNK),
+  );
+  const found = await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const response = await fetch(URL + chunk.join(","));
+        return response.ok ? parseTokens(await response.json()) : new Map<string, TokenInfo>();
+      } catch {
+        return new Map<string, TokenInfo>();
+      }
+    }),
+  );
+  return new Map(found.flatMap((tokens) => [...tokens]));
 }
 
 export function useTokens(mints: string[]): Map<string, TokenInfo> {

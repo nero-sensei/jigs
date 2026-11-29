@@ -10,22 +10,20 @@
     "deploy": "astro build && wrangler deploy"
   },
   "dependencies": {
-    "@astrojs/react": "catalog:",
+    "@astrojs/preact": "catalog:",
     "@fontsource-variable/archivo": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
     "@jigs/cctp": "workspace:*",
     "@jigs/rent": "workspace:*",
+    "@jigs/solana": "workspace:*",
     "@solana/kit": "catalog:",
     "@solana/kit-plugin-rpc": "catalog:",
     "@solana/kit-plugin-wallet": "catalog:",
     "@solana/react": "catalog:",
     "astro": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:"
+    "preact": "catalog:"
   },
   "devDependencies": {
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
     "vite-plus": "catalog:",
     "wrangler": "catalog:"
   }

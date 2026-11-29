@@ -32,7 +32,7 @@ export interface Skipped {
   reason: string;
 }
 
-export interface TokenAccount {
+interface TokenAccount {
   address: Address;
   program: Address;
   balance: Lamports;
@@ -72,7 +72,9 @@ export function classify(account: TokenAccount, owner: Address): Reclaim | Skipp
   if (isSome(token.isNative)) return skip(token.amount > 0n ? "holds wrapped SOL" : "cannot close");
 
   const excess = balance - minimum;
-  if (excess < MIN_WITHDRAW) return token.state === AccountState.Frozen ? skip("frozen") : null;
+  if (excess < MIN_WITHDRAW) {
+    return token.state === AccountState.Frozen && token.amount === 0n ? skip("frozen") : null;
+  }
   return { address, program, mint: token.mint, action: "withdraw", lamports: lamports(excess) };
 }
 
@@ -97,6 +99,8 @@ export async function findReclaims(
         .send();
       return Promise.all(
         value.map(async ({ pubkey, account }) => {
+          if (account.owner !== program)
+            return { address: pubkey, mint: null, reason: "unreadable" };
           const data = getBase64Encoder().encode(account.data[0]);
           const balance = account.lamports;
           return classify(

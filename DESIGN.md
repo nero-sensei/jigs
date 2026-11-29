@@ -5,7 +5,6 @@ description: Machined fixture plates on an aluminium bench. Calm, exact, a littl
 colors:
   primary: "#2140C9"
   on-primary: "#FFFFFF"
-  success: "#1F7A4D"
   error: "#B42318"
   light:
     surface: "#E4E7EB"
@@ -27,7 +26,6 @@ colors:
     hole: "#0B0C0E"
     primary: "#7F95FF"
     primary-soft: "#242A39"
-    success: "#5FCF95"
     error: "#FF7A6B"
 typography:
   display:
@@ -148,11 +146,18 @@ components:
     backgroundColor: "{colors.dark.primary}"
     textColor: "{colors.dark.surface}"
   chip:
-    backgroundColor: "{colors.light.primary-soft}"
-    textColor: "{colors.primary}"
+    backgroundColor: "{colors.light.surface-plate}"
+    textColor: "{colors.light.on-surface-muted}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.full}"
   chip-dark:
+    backgroundColor: "{colors.dark.surface-plate}"
+    textColor: "{colors.dark.on-surface-muted}"
+  found-row:
+    backgroundColor: "{colors.light.primary-soft}"
+    textColor: "{colors.primary}"
+    rounded: "{rounded.md}"
+  found-row-dark:
     backgroundColor: "{colors.dark.primary-soft}"
     textColor: "{colors.dark.primary}"
   tick:
@@ -161,10 +166,6 @@ components:
     height: 22px
   tick-dark:
     backgroundColor: "{colors.dark.line}"
-  status-ok:
-    textColor: "{colors.success}"
-  status-ok-dark:
-    textColor: "{colors.dark.success}"
   status-error:
     textColor: "{colors.error}"
   status-error-dark:
@@ -223,11 +224,12 @@ Precise and mechanical, never bouncy. State changes land in 120ms, panels enter 
 
 ## Components
 
-- **Plate:** two fixture holes, a mono header row (part number left, status right), wide title, one-line description, an optional found row, and a dashed spec list at the bottom.
+- **Plate:** two fixture holes, a mono part number, wide title, one-line description and an optional found row. Nothing on a plate is decoration: no status lights, no spec lists that repeat on every jig.
 - **Found row:** blue-tinted strip with the amount and a link-style count. Dashed outline and muted text when nothing is found.
 - **Check bar:** a plate-like strip with a mono address input, a ghost "Check" and an accent "Connect wallet".
 - **Amount:** the large number with a dimension line above it and a mono caption below.
 - **Ticks:** one per signature; done is ink, current is blue, pending is line.
+- **Tag:** a line-edged muted chip naming what happens to a row ("close", "extra rent", "unlocks Dec 2"). Never blue.
 - **Signing button:** full width ink button, label left, amount for this signature right.
 - **Header:** mark and crumb on the left; on the right a square theme button and the wallet button. "source" lives in the footer.
 - **Theme button:** one 36px square, line edge, icon only. Cycles auto, light, dark; the icon shows the current mode.

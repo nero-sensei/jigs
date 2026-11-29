@@ -8,5 +8,7 @@ import Base from "../layouts/Base.astro";
   description="Get back the SOL that Circle's USDC bridge keeps on Solana every time you send. Works with any Solana wallet, hardware too."
   crumb="J-02 cctp"
 >
-  <Cctp client:only="react" />
+  <Cctp client:only="preact">
+    <p class="status mono" slot="fallback">loading…</p>
+  </Cctp>
 </Base>

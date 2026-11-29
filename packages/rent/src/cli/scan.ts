@@ -1,27 +1,9 @@
-import {
-  type Instruction,
-  address,
-  createNoopSigner,
-  createSolanaRpc,
-  decimalFixedPointToString,
-  lamports,
-  lamportsToSol,
-} from "@solana/kit";
-import { printPlan } from "@jigs/solana";
+import { decimalFixedPointToString, lamports, lamportsToSol } from "@solana/kit";
+import { printPlan, scanArgs } from "@jigs/solana/cli";
 import { MAX_RECLAIMS_PER_TRANSACTION, findReclaims, getReclaimInstruction } from "../index.ts";
 
-const rpcUrl = process.env.RPC_URL;
-const [wallet] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-const simulate = process.argv.includes("--simulate");
-
-if (!rpcUrl || !wallet) {
-  console.error("usage: RPC_URL=<url> node src/cli/scan.ts <wallet> [--simulate]");
-  process.exit(1);
-}
-
 const sol = (value: bigint) => decimalFixedPointToString(lamportsToSol(lamports(value)));
-const rpc = createSolanaRpc(rpcUrl);
-const owner = createNoopSigner(address(wallet));
+const { rpc, owner, simulate } = scanArgs();
 const { reclaims, skipped } = await findReclaims(rpc, owner.address);
 
 for (const action of ["close", "withdraw"] as const) {
@@ -31,12 +13,7 @@ for (const action of ["close", "withdraw"] as const) {
 }
 for (const { address: account, reason } of skipped) console.log(`skip ${account}: ${reason}`);
 
-const instructions: Instruction[] = reclaims.map((reclaim) =>
-  getReclaimInstruction(reclaim, owner),
-);
+const instructions = reclaims.map((reclaim) => getReclaimInstruction(reclaim, owner));
 if (instructions.length > 0) {
-  await printPlan(rpc, owner, instructions, {
-    maxInstructionsPerTransaction: MAX_RECLAIMS_PER_TRANSACTION,
-    simulate,
-  });
+  await printPlan(rpc, owner, instructions, MAX_RECLAIMS_PER_TRANSACTION, simulate);
 }

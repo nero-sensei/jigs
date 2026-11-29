@@ -11,14 +11,11 @@
   box-shadow: inset 0 0 0 1px var(--plate-edge);
   padding: 28px;
 }
-.main {
-  min-height: 360px;
+.flow > * {
+  min-width: 0;
 }
 .solo {
   grid-template-columns: 1fr;
-}
-.solo .main {
-  min-height: 0;
 }
 .others {
   grid-column: 1 / -1;
@@ -141,39 +138,28 @@
   cursor: pointer;
   list-style: none;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-weight: 600;
   font-size: 14px;
 }
+.review summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 120ms var(--ease);
+}
+.review[open] summary::before {
+  transform: rotate(45deg);
+}
 .review summary span {
+  margin-left: auto;
   color: var(--muted);
   font-weight: 400;
   font-size: 12px;
-}
-.filters {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-.filters button {
-  all: unset;
-  cursor: pointer;
-  font:
-    500 11px/1 "IBM Plex Mono",
-    monospace;
-  padding: 7px 10px;
-  border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
-}
-.filters button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bench);
-  box-shadow: none;
-}
-.filters button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
 }
 .table {
   overflow-x: auto;
@@ -212,11 +198,6 @@ input[type="checkbox"] {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 9999px;
-  background: var(--blue-soft);
-  color: var(--blue);
-}
-.tag.close {
-  background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--muted);
 }

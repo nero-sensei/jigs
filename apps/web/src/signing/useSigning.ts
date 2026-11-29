@@ -9,10 +9,10 @@ import {
 } from "@solana/kit";
 import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
-import { useEffect, useRef, useState } from "react";
-import { rpc } from "../rpc.ts";
-import { RPC_URL, walletClient } from "../wallet.ts";
-import { type Batch, type Item, type Version, planBatches } from "./batches.ts";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { RPC_URL, rpc } from "../rpc.ts";
+import { walletClient } from "../wallet.ts";
+import { type Batch, type Item, type Version, landing, planBatches } from "./batches.ts";
 import { friendlyError, sentSignature } from "./errors.ts";
 
 const MIN_FEE_BALANCE = 10_000n;
@@ -38,9 +38,15 @@ interface Landed {
 }
 
 async function landedOk(sent: Signature): Promise<boolean> {
-  const { value } = await rpc.getSignatureStatuses([sent]).send();
-  const status = value[0];
-  return !!status && status.err === null && status.confirmationStatus !== "processed";
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { value } = await rpc
+      .getSignatureStatuses([sent], { searchTransactionHistory: true })
+      .send();
+    const state = landing(value[0] ?? null);
+    if (state !== "pending") return state === "landed";
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  return false;
 }
 
 export function useSigning({
@@ -58,7 +64,7 @@ export function useSigning({
 }) {
   const connected = useConnectedWallet(walletClient);
   const signer = connected?.signer ?? null;
-  const [compact, setCompact] = useState(() => localStorage.getItem("compact") === "1");
+  const [compact, setCompact] = useState(false);
   const version: Version =
     compact || connected?.supportedTransactionVersions.has(1) === false ? 0 : 1;
 
@@ -66,6 +72,7 @@ export function useSigning({
   const [run, setRun] = useState<Run>({ status: "idle" });
   const [landed, setLanded] = useState<Landed[]>([]);
   const [busy, setBusy] = useState(false);
+  const [excluded, setExcluded] = useState<ReadonlySet<Address>>(new Set());
   const runId = useRef(0);
 
   useEffect(() => {
@@ -73,19 +80,32 @@ export function useSigning({
   }, [signer]);
 
   useEffect(() => {
+    setExcluded(new Set());
+  }, [owner]);
+
+  useEffect(() => {
     runId.current += 1;
     setRun({ status: "idle" });
     setLanded([]);
   }, [owner, resetKey]);
+
+  const selected = useMemo(
+    () => items.filter((item) => !excluded.has(item.address)),
+    [items, excluded],
+  );
+
+  const started = landed.length > 0;
+  const locked =
+    run.status === "signing" || started || (run.status === "stopped" && run.sent !== null);
 
   useEffect(() => {
     let live = true;
     async function prepare(wallet: Address) {
       let batches: Batch<Message>[] | null = [];
       try {
-        if (items.length > 0)
+        if (selected.length > 0)
           batches = await planBatches(
-            items,
+            selected,
             signer ?? createNoopSigner(wallet),
             version,
             maxPerTransaction,
@@ -93,20 +113,19 @@ export function useSigning({
       } catch {
         batches = null;
       }
-      if (live) setPlan({ items, signer, version, batches });
+      if (live) setPlan({ items: selected, signer, version, batches });
     }
-    if (owner) void prepare(owner);
+    if (owner && !locked) void prepare(owner);
     return () => {
       live = false;
     };
-  }, [items, signer, owner, version, maxPerTransaction]);
+  }, [selected, signer, owner, version, maxPerTransaction, locked]);
 
-  const current = plan?.items === items && plan.signer === signer && plan.version === version;
+  const current =
+    plan !== null &&
+    (locked || (plan.items === selected && plan.signer === signer && plan.version === version));
   const batches = current ? plan.batches : null;
   const returned = lamports(landed.reduce((sum, item) => sum + item.lamports, 0n));
-  const started = landed.length > 0;
-  const locked =
-    run.status === "signing" || started || (run.status === "stopped" && run.sent !== null);
   const next = run.status === "signing" || run.status === "stopped" ? run.index : landed.length;
 
   async function sign(from: number, pending: Signature | null) {
@@ -152,7 +171,7 @@ export function useSigning({
 
   return {
     connected: !!connected,
-    signer,
+    canSign: signer !== null,
     version,
     batches,
     failed: current && plan.batches === null,
@@ -163,12 +182,22 @@ export function useSigning({
     locked,
     next,
     busy,
+    excluded,
     lowBalance: balance !== null && balance < MIN_FEE_BALANCE,
     sign: () => void sign(next, run.status === "stopped" ? run.sent : null),
-    unstop: () => setRun({ status: "idle" }),
+    toggle: (account: Address) => {
+      if (locked) return;
+      setRun({ status: "idle" });
+      setExcluded((existing) => {
+        const updated = new Set(existing);
+        if (updated.has(account)) updated.delete(account);
+        else updated.add(account);
+        return updated;
+      });
+    },
     split: () => {
-      localStorage.setItem("compact", "1");
       setCompact(true);
+      setRun({ status: "idle" });
     },
   };
 }

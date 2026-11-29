@@ -12,24 +12,35 @@ export function rotation(upstreams: string[]): string[] {
 }
 
 const retryable = (status: number) =>
-  status === 401 || status === 402 || status === 403 || status === 429 || status >= 500;
+  (status >= 300 && status < 400) ||
+  status === 401 ||
+  status === 402 ||
+  status === 403 ||
+  status === 429 ||
+  status >= 500;
 
 export async function forward(
   upstreams: string[],
-  body: string,
+  call: { method: string },
   origin: string,
 ): Promise<Response | null> {
+  const body = JSON.stringify(call);
   for (const url of upstreams) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       const response = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", origin },
         body,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+        redirect: "manual",
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
       if (!retryable(response.status)) return response;
       await response.body?.cancel();
-    } catch {}
+    } catch {
+      if (controller.signal.aborted && call.method === "sendTransaction") return null;
+    }
   }
   return null;
 }

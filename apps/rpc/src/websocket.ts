@@ -1,20 +1,15 @@
-import { rejection, subscriptions, track } from "./subscriptions.ts";
+import { screen, subscriptions, track, withinBudget } from "./subscriptions.ts";
 
-function websocketHeaders(request: Request, origin: string): Headers {
-  const headers = new Headers({ upgrade: "websocket", origin });
-  for (const name of ["sec-websocket-key", "sec-websocket-version"]) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-  return headers;
-}
+const HANDSHAKE_TIMEOUT_MS = 5_000;
+const LIFETIME_MS = 120_000;
 
-export async function proxyWebSocket(
-  upstream: string,
-  request: Request,
-  origin: string,
-): Promise<Response | null> {
-  const response = await fetch(upstream, { headers: websocketHeaders(request, origin) });
+export async function proxyWebSocket(upstream: string, origin: string): Promise<Response | null> {
+  const controller = new AbortController();
+  const handshake = setTimeout(() => controller.abort(), HANDSHAKE_TIMEOUT_MS);
+  const response = await fetch(upstream, {
+    headers: { upgrade: "websocket", origin },
+    signal: controller.signal,
+  }).finally(() => clearTimeout(handshake));
   const remote = response.webSocket;
   if (!remote) {
     await response.body?.cancel();
@@ -26,12 +21,14 @@ export async function proxyWebSocket(
   remote.accept();
 
   const closeBoth = () => {
+    clearTimeout(lifetime);
     for (const socket of [local, remote]) {
       try {
         socket.close();
       } catch {}
     }
   };
+  const lifetime = setTimeout(closeBoth, LIFETIME_MS);
   const send = (socket: WebSocket, data: string | ArrayBuffer) => {
     try {
       socket.send(data);
@@ -46,9 +43,10 @@ export async function proxyWebSocket(
     send(local, data);
   });
   local.addEventListener("message", ({ data }) => {
-    const reply = rejection(state, data);
-    if (reply) send(local, reply);
-    else send(remote, data);
+    if (!withinBudget(state)) return closeBoth();
+    const verdict = screen(state, data);
+    if ("reply" in verdict) send(local, verdict.reply);
+    else send(remote, verdict.forward);
   });
   for (const socket of [local, remote]) {
     socket.addEventListener("close", closeBoth);

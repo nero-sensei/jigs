@@ -1,34 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
+import { isRecord } from "./json.ts";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const URL = `https://lite-api.jup.ag/price/v3?ids=${SOL_MINT}`;
-const REFRESH_MS = 60_000;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-export function parsePrice(body: unknown): number | null {
+// micro-dollars per SOL
+export function parsePrice(body: unknown): bigint | null {
   const entry = isRecord(body) ? body[SOL_MINT] : null;
   const price = isRecord(entry) ? entry.usdPrice : null;
-  return typeof price === "number" && Number.isFinite(price) && price > 0 ? price : null;
+  return typeof price === "number" && Number.isFinite(price) && price > 0
+    ? BigInt(Math.round(price * 1e6))
+    : null;
 }
 
-export function useSolPrice(): number | null {
-  const [price, setPrice] = useState<number | null>(null);
+export function useSolPrice(): bigint | null {
+  const [price, setPrice] = useState<bigint | null>(null);
   useEffect(() => {
     let live = true;
-    async function load() {
-      try {
-        const response = await fetch(URL);
-        const next = parsePrice(response.ok ? await response.json() : null);
+    void fetch(URL)
+      .then(async (response) => (response.ok ? parsePrice(await response.json()) : null))
+      .then((next) => {
         if (live && next !== null) setPrice(next);
-      } catch {}
-    }
-    void load();
-    const timer = setInterval(() => void load(), REFRESH_MS);
+      })
+      .catch(() => {});
     return () => {
       live = false;
-      clearInterval(timer);
     };
   }, []);
   return price;

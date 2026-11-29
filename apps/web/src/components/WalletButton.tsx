@@ -5,11 +5,10 @@ import {
   useIsWalletReady,
   useWallets,
 } from "@solana/kit-plugin-wallet/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { short } from "../format.ts";
 import { walletClient } from "../wallet.ts";
 import "./wallet-button.css";
-
-const short = (value: string) => `${value.slice(0, 4)}…${value.slice(-4)}`;
 
 export default function WalletButton() {
   const ready = useIsWalletReady(walletClient);
