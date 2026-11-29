@@ -1,0 +1,121 @@
+import { findReclaims } from "@jigs/rent";
+import { type Lamports, address, isAddress, lamports } from "@solana/kit";
+import { type FormEvent, useState } from "react";
+import { accounts, sol } from "../format.ts";
+import { rpc } from "../rpc.ts";
+import "./rack.css";
+
+type Check =
+  | { status: "idle" }
+  | { status: "checking" }
+  | { status: "done"; total: Lamports; count: number }
+  | { status: "error"; message: string };
+
+async function checkRent(wallet: string) {
+  const { reclaims } = await findReclaims(rpc, address(wallet));
+  const total = lamports(reclaims.reduce((sum, reclaim) => sum + reclaim.lamports, 0n));
+  return { total, count: reclaims.length };
+}
+
+export default function Rack() {
+  const [input, setInput] = useState("");
+  const [check, setCheck] = useState<Check>({ status: "idle" });
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const wallet = input.trim();
+    if (!isAddress(wallet)) {
+      setCheck({
+        status: "error",
+        message: "That is not a Solana address. Paste the full address and check again.",
+      });
+      return;
+    }
+    setCheck({ status: "checking" });
+    try {
+      setCheck({ status: "done", ...(await checkRent(wallet)) });
+    } catch {
+      setCheck({ status: "error", message: "Could not check this wallet. Try again in a moment." });
+    }
+  }
+
+  function onChange(value: string) {
+    setInput(value);
+    if (check.status !== "checking") setCheck({ status: "idle" });
+  }
+
+  const error = check.status === "error";
+
+  return (
+    <>
+      <form className="check" onSubmit={onSubmit}>
+        <input
+          value={input}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="Paste a Solana address to check it"
+          aria-label="Wallet address"
+          aria-invalid={error}
+          aria-describedby={error ? "check-error" : undefined}
+          spellCheck={false}
+          autoComplete="off"
+          readOnly={check.status === "checking"}
+        />
+        <button className="ghost" type="submit" disabled={check.status === "checking"}>
+          {check.status === "checking" ? "Checking" : "Check"}
+        </button>
+      </form>
+      {error && (
+        <p id="check-error" className="check-error mono" role="alert">
+          {check.message}
+        </p>
+      )}
+
+      <section className="rack">
+        <div className="plate">
+          <div className="no mono">
+            <span>J-01</span>
+            <span className="live">● live</span>
+          </div>
+          <h2 className="wide">Rent</h2>
+          <p>Close empty token accounts and pull the extra rent out of the ones you keep.</p>
+          <div aria-live="polite">
+            {check.status === "checking" && <div className="found pending mono">checking…</div>}
+            {check.status === "done" &&
+              (check.count > 0 ? (
+                <div className="found">
+                  <b className="mono">{sol(check.total)} SOL</b>
+                  <span className="mono">{accounts(check.count)}</span>
+                </div>
+              ) : (
+                <div className="found none mono">nothing to reclaim</div>
+              ))}
+          </div>
+          <dl className="spec mono">
+            <div>
+              <dt>per signature</dt>
+              <dd>up to 61 accounts</dd>
+            </div>
+            <div>
+              <dt>our fee</dt>
+              <dd>none</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="plate soon">
+          <div className="no mono">
+            <span>J-02</span>
+            <span>in the shop</span>
+          </div>
+          <h2 className="wide">CCTP</h2>
+          <p>Get back the SOL that Circle's USDC bridge locks on Solana every time you send.</p>
+          <dl className="spec mono">
+            <div>
+              <dt>our fee</dt>
+              <dd>none</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </>
+  );
+}

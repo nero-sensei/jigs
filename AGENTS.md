@@ -14,6 +14,7 @@ jigs: small tools served at jigs.fyi. One tool, one problem, kept small.
 | `packages/rent`   | Finds a wallet's token accounts (Token and Token-2022): closes empty ones, withdraws excess rent from the rest, skips what it must not touch. `scan` CLI                   |
 | `packages/solana` | Shared Solana helpers used by more than one tool. Today: plan and simulate instructions for the CLIs                                                                       |
 | `apps/rpc`        | Cloudflare Worker at `rpc.jigs.fyi`. Rotates Solana RPC upstreams with failover, origin and method allowlists, per-IP rate limit, WebSocket subscription allowlist and cap |
+| `apps/web`        | The site at `jigs.fyi`. Astro, static, React islands for anything that talks to a wallet or RPC. Follows `DESIGN.md`                                                       |
 
 Adding a tool:
 
@@ -26,14 +27,14 @@ Adding a tool:
 
 Don't swap any of these without asking.
 
-| Area      | Choice                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime   | Node 26 LTS (`.node-version`). TypeScript runs directly through type stripping: no tsx, no build step for packages                        |
-| Packages  | pnpm 12. Every version lives in the catalog in `pnpm-workspace.yaml` (`catalogMode: strict`)                                              |
-| Toolchain | Vite+ (`vp`): Oxfmt, Oxlint with type-aware rules, TypeScript 7, Vitest. Config in the root `vite.config.ts`                              |
-| Solana    | `@solana/kit` 8 and its plugins. Wallets through Wallet Standard (`@solana/kit-plugin-wallet`). No `@solana/web3.js`, no `wallet-adapter` |
-| Frontends | Astro with React islands, static, on Cloudflare Workers assets                                                                            |
-| Workers   | Wrangler, `wrangler.jsonc`. Secrets through `wrangler secret put`, never in `vars`                                                        |
+| Area      | Choice                                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime   | Node 26 LTS (`.node-version`). TypeScript runs directly through type stripping: no tsx, no build step for packages                                               |
+| Packages  | pnpm 12. Every version lives in the catalog in `pnpm-workspace.yaml` (`catalogMode: strict`)                                                                     |
+| Toolchain | Vite+ (`vp`): Oxfmt, Oxlint with type-aware rules, TypeScript 7, Vitest. Config in the root `vite.config.ts`                                                     |
+| Solana    | `@solana/kit` 8 and its plugins. Wallets through Wallet Standard (`@solana/kit-plugin-wallet`). No `@solana/web3.js`, no `wallet-adapter`                        |
+| Frontends | Astro with React islands, static, on Cloudflare Workers assets. Every visual decision comes from `DESIGN.md` (Google's DESIGN.md format, linted in `pnpm ready`) |
+| Workers   | Wrangler, `wrangler.jsonc`. Secrets through `wrangler secret put`, never in `vars`                                                                               |
 
 ## Commands
 
@@ -41,11 +42,12 @@ Don't swap any of these without asking.
 
 ```bash
 pnpm install                      # also generates Worker runtime types
-pnpm ready                        # vp check + all tests
+pnpm ready                        # vp check, DESIGN.md lint, all tests
 vp check                          # format, lint, type-check
 vp check --fix
 vp run -r test
-vp run @jigs/rpc#dev              # needs apps/rpc/.dev.vars with RPC_URLS and ALLOWED_ORIGINS
+vp run @jigs/rpc#dev              # needs apps/rpc/.dev.vars with RPC_URLS and ALLOWED_ORIGINS=http://localhost:4321
+PUBLIC_RPC_URL=http://localhost:8787 vp run @jigs/web#dev   # site against the local proxy
 RPC_URL=<url> vp run @jigs/cctp#scan <wallet> --simulate
 RPC_URL=<url> vp run @jigs/cctp#stats
 RPC_URL=<url> vp run @jigs/rent#scan <wallet> --simulate

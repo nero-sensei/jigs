@@ -1,0 +1,171 @@
+.check {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  background: var(--plate);
+  border-radius: 14px;
+  padding: 8px 8px 8px 20px;
+  box-shadow:
+    inset 0 0 0 1px var(--plate-edge),
+    0 10px 24px -18px #0006;
+}
+.check:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--blue),
+    0 10px 24px -18px #0006;
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.check input {
+  all: unset;
+  font:
+    400 14px/1.2 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  color: var(--ink);
+  padding: 12px 0;
+  min-width: 0;
+}
+.check input::placeholder {
+  color: var(--muted);
+}
+.ghost {
+  all: unset;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 11px 16px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: transform 120ms var(--ease);
+}
+.ghost:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.ghost:active {
+  transform: scale(0.96);
+}
+.ghost:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+.check-error {
+  color: var(--error);
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.rack {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  padding: 28px 0 64px;
+}
+.plate {
+  position: relative;
+  background: var(--plate);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 1px var(--plate-edge),
+    0 10px 24px -18px #0006;
+  padding: 26px 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 280px;
+}
+.plate::before,
+.plate::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hole);
+  box-shadow: inset 0 1px 2px #0005;
+}
+.plate::before {
+  left: 14px;
+}
+.plate::after {
+  right: 14px;
+}
+.plate .no {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 0 18px;
+}
+.plate h2 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+}
+.plate p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.plate.soon h2 {
+  color: var(--muted);
+}
+.live {
+  color: var(--ok);
+}
+
+.found {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  animation: enter 240ms var(--ease);
+}
+.found b {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.found span {
+  font-size: 11.5px;
+  color: var(--blue);
+}
+.found.none,
+.found.pending {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.spec {
+  margin-top: auto;
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.spec div {
+  display: flex;
+  justify-content: space-between;
+}
+.spec dt {
+  color: var(--muted);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (max-width: 900px) {
+  .rack {
+    grid-template-columns: 1fr;
+  }
+}

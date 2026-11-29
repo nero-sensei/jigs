@@ -5,6 +5,7 @@ import { proxyWebSocket } from "./websocket.ts";
 export interface Env {
   RPC_URLS: string;
   ALLOWED_ORIGINS: string;
+  UPSTREAM_ORIGIN: string;
   LIMITER: RateLimit;
 }
 
@@ -53,11 +54,13 @@ export default {
 
     const upstreams = rotation(parseUpstreams(env.RPC_URLS));
     const [upstream] = upstreams;
-    if (!upstream) return rpcError(503, -32603, "no upstream configured", headers);
+    if (!upstream || !env.UPSTREAM_ORIGIN) {
+      return rpcError(503, -32603, "no upstream configured", headers);
+    }
 
     if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
       for (const url of upstreams) {
-        const response = await proxyWebSocket(url, request).catch(() => null);
+        const response = await proxyWebSocket(url, request, env.UPSTREAM_ORIGIN).catch(() => null);
         if (response) return response;
       }
       return rpcError(502, -32603, "upstream refused websocket", headers);
@@ -77,7 +80,7 @@ export default {
     }
     if (!isAllowed(parsed)) return rpcError(400, -32601, "method not allowed", headers);
 
-    const response = await forward(upstreams, body, origin);
+    const response = await forward(upstreams, body, env.UPSTREAM_ORIGIN);
     if (!response) return rpcError(502, -32603, "all upstreams failed", headers);
 
     return new Response(response.body, {
