@@ -226,9 +226,6 @@ input[type="checkbox"] {
   margin-top: 12px;
 }
 
-.side .hint {
-  margin-top: 12px;
-}
 .label {
   display: flex;
   justify-content: space-between;

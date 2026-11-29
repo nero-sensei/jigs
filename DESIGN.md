@@ -240,5 +240,5 @@ Precise and mechanical, never bouncy. State changes land in 120ms, panels enter 
 - Do keep every tool usable with a hardware wallet: one signature at a time, prepared right before it opens.
 - Don't use gradients, glows, glass or emoji.
 - Don't add a third typeface or a second accent colour.
-- Don't hide fees; say "our fee: none" and the network fee total.
+- Don't show a network fee you can't know. Wallets add their own priority fee and show the final amount when signing.
 - Don't animate anything that is not reporting progress or responding to input.

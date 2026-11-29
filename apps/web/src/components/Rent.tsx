@@ -30,7 +30,6 @@ import "./rent.css";
 import WalletButton from "./WalletButton.tsx";
 
 const MIN_FEE_BALANCE = 10_000n;
-const SIGNATURE_FEE = 5_000n;
 
 type Version = 0 | 1;
 type Filter = "all" | "close" | "withdraw";
@@ -490,12 +489,6 @@ export default function Rent() {
                 >
                   <span>Split into smaller signatures</span>
                 </button>
-              )}
-              {batches && batches.length > 0 && run.status !== "done" && (
-                <p className="hint mono">
-                  network fee {solPrecise(lamports(SIGNATURE_FEE * BigInt(batches.length)))} SOL
-                  total
-                </p>
               )}
               {landed.length > 0 && (
                 <ol className="steps">
