@@ -122,9 +122,6 @@ a.plate:hover {
   color: var(--muted);
   font-size: 14px;
 }
-.plate.soon h2 {
-  color: var(--muted);
-}
 .live {
   color: var(--ok);
 }

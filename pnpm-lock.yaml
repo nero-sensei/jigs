@@ -281,6 +281,9 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: 'catalog:'
         version: 5.3.0
+      '@jigs/cctp':
+        specifier: workspace:*
+        version: link:../../packages/cctp
       '@jigs/rent':
         specifier: workspace:*
         version: link:../../packages/rent

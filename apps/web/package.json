@@ -13,6 +13,7 @@
     "@astrojs/react": "catalog:",
     "@fontsource-variable/archivo": "catalog:",
     "@fontsource/ibm-plex-mono": "catalog:",
+    "@jigs/cctp": "workspace:*",
     "@jigs/rent": "workspace:*",
     "@solana/kit": "catalog:",
     "@solana/kit-plugin-rpc": "catalog:",

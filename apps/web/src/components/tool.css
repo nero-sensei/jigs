@@ -1,0 +1,238 @@
+.flow {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 28px;
+  padding: 40px 0 64px;
+  align-items: start;
+}
+.panel {
+  background: var(--plate);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--plate-edge);
+  padding: 28px;
+}
+.main {
+  min-height: 360px;
+}
+.side {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 16px;
+}
+
+.empty h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variation-settings: "wdth" 112;
+  margin-bottom: 12px;
+}
+.muted-text {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 460px;
+}
+.status {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.status.error {
+  color: var(--error);
+}
+
+.dim {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  color: var(--blue);
+  font-size: 12px;
+}
+.dim i {
+  height: 1px;
+  background: currentColor;
+  position: relative;
+}
+.dim i::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  width: 1px;
+  height: 13px;
+  background: currentColor;
+}
+.dim i:first-child::before {
+  left: 0;
+}
+.dim i:last-child::before {
+  right: 0;
+}
+.amount {
+  text-align: center;
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variation-settings: "wdth" 112;
+  font-variant-numeric: tabular-nums;
+  margin: 14px 0 8px;
+}
+.amount small {
+  font-size: 22px;
+  color: var(--muted);
+  margin-left: 8px;
+  letter-spacing: 0;
+}
+.usd {
+  text-align: center;
+  font-size: 16px;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.caption {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--line);
+  margin-top: 28px;
+}
+.stats div {
+  padding-top: 16px;
+}
+.stats div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.stats b {
+  display: block;
+  font-size: 22px;
+  font-weight: 500;
+}
+.stats span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.review {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.review summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 14px;
+}
+.review summary span {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.filters {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.filters button {
+  all: unset;
+  cursor: pointer;
+  font:
+    500 11px/1 "IBM Plex Mono",
+    monospace;
+  padding: 7px 10px;
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+.filters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bench);
+  box-shadow: none;
+}
+.filters button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.table {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-top: 16px;
+}
+th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+td {
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}
+td:first-child,
+th:first-child {
+  width: 28px;
+}
+td:last-child,
+th:last-child {
+  text-align: right;
+}
+input[type="checkbox"] {
+  accent-color: var(--blue);
+}
+.tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.tag.close {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.review .hint {
+  margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+  .flow {
+    grid-template-columns: 1fr;
+  }
+  .side {
+    position: static;
+  }
+  .amount {
+    font-size: 48px;
+  }
+}
+@media (max-width: 560px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+  .stats div + div {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

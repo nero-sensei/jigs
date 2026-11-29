@@ -1,3 +1,4 @@
+import { findEventAccounts, isUnlocked } from "@jigs/cctp";
 import { findReclaims } from "@jigs/rent";
 import { type Lamports, address, isAddress, lamports } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
@@ -11,13 +12,57 @@ import "./rack.css";
 type Check =
   | { status: "idle" }
   | { status: "checking" }
-  | { status: "done"; total: Lamports; count: number }
+  | { status: "done"; rent: Found | null; cctp: Found | null }
   | { status: "error"; message: string };
 
-async function checkRent(wallet: string) {
-  const { reclaims } = await findReclaims(rpc, address(wallet));
-  const total = lamports(reclaims.reduce((sum, reclaim) => sum + reclaim.lamports, 0n));
-  return { total, count: reclaims.length };
+interface Found {
+  total: Lamports;
+  count: number;
+}
+
+const found = (items: { lamports: Lamports }[]): Found => ({
+  total: lamports(items.reduce((sum, item) => sum + item.lamports, 0n)),
+  count: items.length,
+});
+
+async function checkWallet(wallet: string) {
+  const [rent, cctp] = await Promise.allSettled([
+    findReclaims(rpc, address(wallet)),
+    findEventAccounts(rpc, address(wallet)),
+  ]);
+  if (rent.status === "rejected" && cctp.status === "rejected") throw rent.reason;
+  return {
+    rent: rent.status === "fulfilled" ? found(rent.value.reclaims) : null,
+    cctp:
+      cctp.status === "fulfilled" ? found(cctp.value.filter((event) => isUnlocked(event))) : null,
+  };
+}
+
+function FoundLine({
+  check,
+  pick,
+  price,
+}: {
+  check: Check;
+  pick: "rent" | "cctp";
+  price: number | null;
+}) {
+  if (check.status === "checking") return <div className="found pending mono">checking…</div>;
+  if (check.status !== "done") return null;
+  const result = check[pick];
+  if (result === null) return <div className="found none mono">could not check</div>;
+  const { total, count } = result;
+  return count > 0 ? (
+    <div className="found">
+      <div>
+        <b className="mono">{sol(total)} SOL</b>
+        {price !== null && <small className="mono">≈ {usd(total, price)}</small>}
+      </div>
+      <span className="mono">{accounts(count)} →</span>
+    </div>
+  ) : (
+    <div className="found none mono">nothing to reclaim</div>
+  );
 }
 
 export default function Rack() {
@@ -49,7 +94,7 @@ export default function Rack() {
     }
     setCheck({ status: "checking" });
     try {
-      const result = await checkRent(wallet);
+      const result = await checkWallet(wallet);
       if (latest.current === id) setCheck({ status: "done", ...result });
     } catch {
       if (latest.current === id) {
@@ -108,19 +153,7 @@ export default function Rack() {
           </h2>
           <p>Close empty token accounts and pull the extra rent out of the ones you keep.</p>
           <div aria-live="polite">
-            {check.status === "checking" && <div className="found pending mono">checking…</div>}
-            {check.status === "done" &&
-              (check.count > 0 ? (
-                <div className="found">
-                  <div>
-                    <b className="mono">{sol(check.total)} SOL</b>
-                    {price !== null && <small className="mono">≈ {usd(check.total, price)}</small>}
-                  </div>
-                  <span className="mono">{accounts(check.count)} →</span>
-                </div>
-              ) : (
-                <div className="found none mono">nothing to reclaim</div>
-              ))}
+            <FoundLine check={check} pick="rent" price={price} />
           </div>
           <dl className="spec mono">
             <div>
@@ -129,20 +162,29 @@ export default function Rack() {
             </div>
           </dl>
         </a>
-        <div className="plate soon">
+        <a
+          className="plate"
+          href={check.status === "done" ? `/cctp/?wallet=${wallet}` : "/cctp/"}
+          aria-labelledby="cctp-title"
+        >
           <div className="no mono">
             <span>J-02</span>
-            <span>in the shop</span>
+            <span className="live">● live</span>
           </div>
-          <h2 className="wide">CCTP</h2>
+          <h2 className="wide" id="cctp-title">
+            CCTP
+          </h2>
           <p>Get back the SOL that Circle's USDC bridge locks on Solana every time you send.</p>
+          <div aria-live="polite">
+            <FoundLine check={check} pick="cctp" price={price} />
+          </div>
           <dl className="spec mono">
             <div>
               <dt>chain</dt>
               <dd>solana</dd>
             </div>
           </dl>
-        </div>
+        </a>
       </section>
     </>
   );
