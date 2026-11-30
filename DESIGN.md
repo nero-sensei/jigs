@@ -176,7 +176,7 @@ components:
 
 ## Overview
 
-jigs is a bench of small tools for the chores a wallet leaves behind. Each tool is a **plate**: a machined fixture with two holes at the top and an engraved part number (`J-01`, `J-02`). The look borrows from workshop fixtures and technical drawings, not from crypto dashboards.
+jigs is a bench of small tools for odd jobs, one job each. Each tool is a **plate**: a machined fixture with two holes at the top and an engraved part number (`J-01`, `J-02`). The look borrows from workshop fixtures and technical drawings, not from crypto dashboards.
 
 It should feel calm, exact and a little tactile. People arrive owed money and slightly unsure; the page answers "how much, from what, and what will I sign" before anything else. Delight comes from the moments that matter: the amount counting up as signatures land, rows checking off, a clean finish. Never from decoration.
 

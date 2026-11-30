@@ -3,23 +3,14 @@ import Rack from "../components/Rack.tsx";
 import Base from "../layouts/Base.astro";
 ---
 
-<Base title="jigs" description="Small tools for the jobs your wallet leaves behind. No fees, no custody.">
-  <section class="intro">
-    <h1>Fixtures for the jobs<br />your wallet <em>leaves behind.</em></h1>
-    <p>Each jig does one thing. No fees, no custody, nothing to install. Check any wallet first, then decide.</p>
-  </section>
+<Base title="jigs · small tools for odd jobs" description="Small tools for odd jobs. Free and open source.">
+  <h1 class="intro">Small tools<br />for <em>odd jobs.</em></h1>
   <Rack client:load />
 </Base>
 
 <style>
   .intro {
-    display: grid;
-    grid-template-columns: 1.3fr 1fr;
-    gap: 40px;
-    align-items: end;
     padding: 72px 0 40px;
-  }
-  h1 {
     font-size: 44px;
     line-height: 1.02;
     font-weight: 600;
@@ -27,13 +18,7 @@ import Base from "../layouts/Base.astro";
     letter-spacing: -0.01em;
   }
   em { font-style: normal; color: var(--blue); }
-  p { color: var(--muted); max-width: 360px; justify-self: end; }
   @media (max-width: 720px) {
-    .intro { grid-template-columns: 1fr; padding: 40px 0 28px; gap: 16px; }
-    h1 { font-size: 34px; }
-    h1 br {
-      display: none;
-    }
-    p { justify-self: start; }
+    .intro { padding: 40px 0 28px; font-size: 34px; }
   }
 </style>
