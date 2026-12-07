@@ -27,7 +27,8 @@ import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import type { TargetedSubmitEvent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { short, sol } from "../format.ts";
+import { short, sol, usd } from "../format.ts";
+import { useSolPrice } from "../price.ts";
 import { RPC_URL, rpc } from "../rpc.ts";
 import { friendlyError, sentSignature } from "../signing/errors.ts";
 import { landedOk } from "../signing/useSigning.ts";
@@ -82,6 +83,7 @@ type Step =
 export default function Squads() {
   const connected = useConnectedWallet(walletClient);
   const signer = connected?.signer;
+  const price = useSolPrice();
   const [action, setAction] = useState<"supply" | "redeem">("supply");
   const [squad, setSquad] = useState("");
   const [pool, setPool] = useState("");
@@ -575,7 +577,9 @@ export default function Squads() {
               {review.rent !== null && (
                 <p className="label mono">
                   <span>You pay</span>
-                  <span>{sol(review.rent)} SOL</span>
+                  <span>
+                    {sol(review.rent)} SOL{price !== null && ` ≈ ${usd(review.rent, price)}`}
+                  </span>
                 </p>
               )}
               <p className="muted-text">Funds move only when Squads executes.</p>
