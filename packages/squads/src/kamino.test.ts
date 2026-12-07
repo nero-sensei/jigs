@@ -65,11 +65,13 @@ function rpcFor(accounts: ReadonlyMap<string, unknown>) {
 }
 
 async function fixture({
+  market = usdGMarket,
   mint = usdg,
   symbol = "USDG",
   decimals = 6,
   extensions = null,
 }: {
+  market?: Address;
   mint?: Address;
   symbol?: string;
   decimals?: number;
@@ -78,7 +80,7 @@ async function fixture({
   const program = mint === usdg ? TOKEN_2022_PROGRAM_ADDRESS : TOKEN_PROGRAM_ADDRESS;
   const [authority, bump] = await getProgramDerivedAddress({
     programAddress: klend,
-    seeds: ["lma", encodeAddress.encode(usdGMarket)],
+    seeds: ["lma", encodeAddress.encode(market)],
   });
   const marketData = new Uint8Array(4664);
   marketData.set([246, 114, 50, 98, 72, 157, 28, 120]);
@@ -87,7 +89,7 @@ async function fixture({
   const reserveData = new Uint8Array(8624);
   reserveData.set([43, 242, 204, 202, 26, 247, 59, 127]);
   for (const [offset, key] of [
-    [32, usdGMarket],
+    [32, market],
     [128, mint],
     [160, supplyVault],
     [408, program],
@@ -112,7 +114,7 @@ async function fixture({
   };
   const receiptMint = { ...liquidityMint, mintAuthority: authority, decimals: 6, extensions: null };
   const accounts = new Map<string, unknown>([
-    [usdGMarket, account(marketData, klend)],
+    [market, account(marketData, klend)],
     [usdGReserve, account(reserveData, klend)],
     [mint, account(getMintEncoder().encode(liquidityMint), program)],
     [receiptsMint, account(getMintEncoder().encode(receiptMint), TOKEN_PROGRAM_ADDRESS)],
@@ -138,7 +140,7 @@ async function fixture({
     reserveData,
     authority,
     program,
-    pool: () => getKaminoPool(rpcFor(accounts), { reserve: usdGReserve, market: usdGMarket }),
+    pool: () => getKaminoPool(rpcFor(accounts), { reserve: usdGReserve, market }),
   };
 }
 
@@ -236,6 +238,12 @@ test("rejects a reserve whose liquidity vault has a different authority", async 
   const f = await fixture();
   f.accounts.set(supplyVault, tokenAccount(usdg, liquidity, TOKEN_2022_PROGRAM_ADDRESS));
   await expect(f.pool()).rejects.toThrow(`Invalid Kamino token account: ${supplyVault}`);
+});
+
+test("names Kamino's Main Market the way Kamino does, not by its stored label", async () => {
+  await expect((await fixture({ market: usdcMarket })).pool()).resolves.toMatchObject({
+    marketName: "Main Market",
+  });
 });
 
 test("rejects a Token-2022 mint with an active transfer hook", async () => {

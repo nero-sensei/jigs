@@ -31,6 +31,7 @@ import {
 } from "@solana-program/token-2022";
 
 const PROGRAM = address("KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD");
+const MAIN_MARKET = address("7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF");
 const WRAPPED_SOL = address("So11111111111111111111111111111111111111112");
 const SYSTEM = "11111111111111111111111111111111";
 const INSTRUCTIONS_SYSVAR = address("Sysvar1nstructions1111111111111111111111111");
@@ -216,7 +217,7 @@ export async function getKaminoPool(
     reserve: reserve.address,
     market,
     marketAuthority,
-    marketName: label(marketAccount.data, 3248),
+    marketName: market === MAIN_MARKET ? "Main Market" : label(marketAccount.data, 3248),
     asset: { mint: liquidityMint, program: liquidityProgram, decimals: liquidity.decimals },
     receipt: { mint: receiptMint, program: TOKEN_PROGRAM_ADDRESS, decimals: receipt.decimals },
     symbol: label(reserve.data, RESERVE_CONFIG_OFFSET + 176),
