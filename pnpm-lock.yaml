@@ -213,6 +213,9 @@ catalogs:
     '@solana/react':
       specifier: ^8.6.0
       version: 8.6.0
+    '@sqds/multisig-kit':
+      specifier: 0.1.1
+      version: 0.1.1
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
@@ -281,6 +284,9 @@ importers:
       '@jigs/solana':
         specifier: workspace:*
         version: link:../../packages/solana
+      '@jigs/squads':
+        specifier: workspace:*
+        version: link:../../packages/squads
       '@solana/kit':
         specifier: 'catalog:'
         version: 8.6.0(typescript@7.0.2)
@@ -357,6 +363,22 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+
+  packages/squads:
+    dependencies:
+      '@solana-program/token-2022':
+        specifier: 'catalog:'
+        version: 0.20.1(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))
+      '@solana/kit':
+        specifier: 'catalog:'
+        version: 8.6.0(typescript@7.0.2)
+      '@sqds/multisig-kit':
+        specifier: 'catalog:'
+        version: 0.1.1(@solana/kit@8.6.0(typescript@7.0.2))
+    devDependencies:
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@astrojs/compiler-rs@0.5.3)(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(typescript@7.0.2)(yaml@2.9.1)
 
 packages:
 
@@ -2118,6 +2140,12 @@ packages:
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
+
+  '@sqds/multisig-kit@0.1.1':
+    resolution: {integrity: sha512-nB4zLcrtDBM+WNAibQym4da6gfW3afAXuYMcXX8jwBZJxR60Jc0jzOEDsSW5bp/N55P+B0wew0MZN9wMsFdkDQ==}
+    engines: {node: '>=20.18.0'}
+    peerDependencies:
+      '@solana/kit': ^8.3.0
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -5634,6 +5662,10 @@ snapshots:
       '@wallet-standard/features': 1.1.1
 
   '@speed-highlight/core@1.2.24': {}
+
+  '@sqds/multisig-kit@0.1.1(@solana/kit@8.6.0(typescript@7.0.2))':
+    dependencies:
+      '@solana/kit': 8.6.0(typescript@7.0.2)
 
   '@testing-library/dom@10.4.2':
     dependencies:

@@ -1,4 +1,5 @@
 const ALLOWED = new Set([
+  "getAccountInfo",
   "getBalance",
   "getEpochInfo",
   "getLatestBlockhash",
@@ -7,6 +8,7 @@ const ALLOWED = new Set([
   "getSignatureStatuses",
   "getSignaturesForAddress",
   "getTokenAccountsByOwner",
+  "getTransaction",
   "sendTransaction",
   "simulateTransaction",
 ]);
@@ -17,6 +19,7 @@ const CCTP_PROGRAMS = new Set([
 ]);
 const RENT_PAYER_OFFSET = 8;
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -42,5 +45,30 @@ function isWalletScan(params: unknown): boolean {
 
 export function isAllowed(call: unknown): call is { method: string } {
   if (!isRecord(call) || typeof call.method !== "string" || !ALLOWED.has(call.method)) return false;
+  if (call.method === "getAccountInfo") {
+    if (!Array.isArray(call.params)) return false;
+    const [account, config]: unknown[] = call.params;
+    return (
+      call.params.length === 2 &&
+      typeof account === "string" &&
+      ADDRESS.test(account) &&
+      isRecord(config) &&
+      config.encoding === "base64"
+    );
+  }
+  if (call.method === "getTransaction") {
+    if (!Array.isArray(call.params)) return false;
+    const [signature, config]: unknown[] = call.params;
+    return (
+      call.params.length === 2 &&
+      typeof signature === "string" &&
+      SIGNATURE.test(signature) &&
+      isRecord(config) &&
+      Object.keys(config).length === 3 &&
+      config.encoding === "jsonParsed" &&
+      config.commitment === "confirmed" &&
+      config.maxSupportedTransactionVersion === 1
+    );
+  }
   return call.method !== "getProgramAccounts" || isWalletScan(call.params);
 }

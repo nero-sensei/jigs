@@ -18,8 +18,9 @@ export interface Item {
 
 export function landing(
   status: { err: unknown; confirmationStatus: string | null } | null,
-): "landed" | "pending" | "missing" {
-  if (!status || status.err !== null) return "missing";
+): "landed" | "pending" | "failed" {
+  if (!status) return "pending";
+  if (status.err !== null) return "failed";
   return status.confirmationStatus === "processed" ? "pending" : "landed";
 }
 

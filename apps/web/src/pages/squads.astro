@@ -1,0 +1,14 @@
+---
+import Squads from "../components/Squads.tsx";
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="squads · jigs"
+  description="Use DeFi from your Squad vault. Prepare a Kamino Lend proposal, then approve and execute in Squads."
+  crumb="J-03 squads"
+>
+  <Squads client:only="preact">
+    <p class="status mono" slot="fallback">loading…</p>
+  </Squads>
+</Base>

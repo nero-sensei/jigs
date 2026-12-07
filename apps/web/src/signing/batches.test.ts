@@ -49,8 +49,8 @@ test("ignores instructions that are not reclaims", () => {
 });
 
 test.each([
-  [null, "missing"],
-  [{ err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed" }, "missing"],
+  [null, "pending"],
+  [{ err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed" }, "failed"],
   [{ err: null, confirmationStatus: "processed" }, "pending"],
   [{ err: null, confirmationStatus: "confirmed" }, "landed"],
   [{ err: null, confirmationStatus: "finalized" }, "landed"],

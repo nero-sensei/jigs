@@ -16,6 +16,7 @@
     "@jigs/cctp": "workspace:*",
     "@jigs/rent": "workspace:*",
     "@jigs/solana": "workspace:*",
+    "@jigs/squads": "workspace:*",
     "@solana/kit": "catalog:",
     "@solana/kit-plugin-rpc": "catalog:",
     "@solana/kit-plugin-wallet": "catalog:",
