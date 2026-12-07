@@ -171,6 +171,9 @@
   display: grid;
   gap: 16px;
 }
+.squads-review h2:focus {
+  outline: none;
+}
 .squads-review h2 {
   font-size: 15px;
   font-weight: 600;

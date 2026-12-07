@@ -41,6 +41,9 @@ const tokenAmount = (raw: bigint, decimals: number) =>
   rawDecimalFixedPoint("unsigned", 64, decimals)(raw);
 const display = (raw: bigint, decimals: number) =>
   decimalFixedPointToString(tokenAmount(raw, decimals));
+const amountFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 18 });
+const pretty = (raw: bigint, decimals: number) =>
+  formatDecimalFixedPoint(amountFormat, tokenAmount(raw, decimals));
 const assetLabel = (pool: KaminoPool) =>
   pool.wrappedSol ? "WSOL" : (pool.symbol ?? short(pool.asset.mint));
 const receiptLabel = (pool: KaminoPool) => (pool.symbol ? `c${pool.symbol}` : "receipts");
@@ -249,7 +252,7 @@ export default function Squads() {
           const available = supply ? assets : receipts;
           if (amount > available)
             throw new ReviewError(
-              `This vault has ${display(available, decimals)} ${unit} available to ${action}.`,
+              `This vault has ${pretty(available, decimals)} ${unit} available to ${action}.`,
             );
           const instructions = await buildKaminoInstructions(freshPool, vault, action, amount);
           const issue = await simulateVaultAction(rpc, signer.address, instructions);
@@ -423,7 +426,7 @@ export default function Squads() {
                 <label htmlFor="squads-amount">Amount</label>
                 <small className="mono" aria-live="polite">
                   {max !== null
-                    ? `Vault: ${display(max, decimals)} ${unit}`
+                    ? `Vault: ${pretty(max, decimals)} ${unit}`
                     : fieldIssue
                       ? ""
                       : balance === null
@@ -495,7 +498,7 @@ export default function Squads() {
               <dt>Leaves vault</dt>
               <dd>
                 {supply && "Up to "}
-                {display(
+                {pretty(
                   review.amount,
                   supply ? review.pool.asset.decimals : review.pool.receipt.decimals,
                 )}{" "}
@@ -505,9 +508,7 @@ export default function Squads() {
             <div>
               <dt>Vault receives</dt>
               <dd title={supply ? review.pool.receipt.mint : review.pool.asset.mint}>
-                {supply
-                  ? `${receiptLabel(review.pool)} (Kamino receipt)`
-                  : `${assetLabel(review.pool)} at redemption`}
+                {supply ? receiptLabel(review.pool) : `${assetLabel(review.pool)} at redemption`}
               </dd>
             </div>
             <div>
@@ -577,10 +578,7 @@ export default function Squads() {
                   <span>{sol(review.rent)} SOL</span>
                 </p>
               )}
-              <p className="muted-text">
-                Your wallet pays to propose. Vault funds move only when Squads executes, if Kamino
-                still accepts it then.
-              </p>
+              <p className="muted-text">Funds move only when Squads executes.</p>
               {review.pool.issuerDelegate && (
                 <p className="muted-text">
                   {assetLabel(review.pool)} has an issuer delegate that can transfer or burn tokens.
