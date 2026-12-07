@@ -1,4 +1,9 @@
-import { buildVaultProposal, resolveSquadsAddress, simulateVaultAction } from "@jigs/squads";
+import {
+  buildVaultProposal,
+  resolveSquadsAddress,
+  simulateProposal,
+  simulateVaultAction,
+} from "@jigs/squads";
 import {
   KaminoError,
   type KaminoPool,
@@ -22,7 +27,7 @@ import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import type { TargetedSubmitEvent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { short } from "../format.ts";
+import { short, sol } from "../format.ts";
 import { RPC_URL, rpc } from "../rpc.ts";
 import { friendlyError, sentSignature } from "../signing/errors.ts";
 import { landedOk } from "../signing/useSigning.ts";
@@ -60,6 +65,7 @@ function multisigIssue(cause: unknown) {
 type Review = {
   proposal: Awaited<ReturnType<typeof buildVaultProposal>>;
   amount: bigint;
+  rent: Awaited<ReturnType<typeof simulateProposal>>["spent"];
   pool: KaminoPool;
   vaultIndex: number;
   signer: NonNullable<ReturnType<typeof useConnectedWallet>>["signer"];
@@ -251,9 +257,18 @@ export default function Squads() {
           return instructions;
         },
       });
+      const opened = await simulateProposal(rpc, signer.address, proposal.message.instructions);
+      if (opened.issue) throw new ReviewError(`Creating this proposal would fail. ${opened.issue}`);
       setStep({
         status: "review",
-        review: { proposal, amount, pool: freshPool, signer, vaultIndex: selected.vaultIndex },
+        review: {
+          proposal,
+          amount,
+          rent: opened.spent,
+          pool: freshPool,
+          signer,
+          vaultIndex: selected.vaultIndex,
+        },
       });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "";
@@ -525,12 +540,7 @@ export default function Squads() {
               <p className="muted-text">
                 No votes cast and no funds moved. Share the proposal with your Squad.
               </p>
-              <a
-                className="btn"
-                href={`https://app.squads.so/squads/${review.proposal.vaultAddress}/transactions/${review.proposal.transactionAddress}`}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a className="btn" href={review.proposal.squadsUrl} target="_blank" rel="noreferrer">
                 Open in Squads
               </a>
               <button className="squads-edit" onClick={edit}>
@@ -561,6 +571,12 @@ export default function Squads() {
                 <span>Simulation</span>
                 <span>Passes now</span>
               </p>
+              {review.rent !== null && (
+                <p className="label mono">
+                  <span>You pay</span>
+                  <span>{sol(review.rent)} SOL</span>
+                </p>
+              )}
               <p className="muted-text">
                 Your wallet pays to propose. Vault funds move only when Squads executes, if Kamino
                 still accepts it then.

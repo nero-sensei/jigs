@@ -21,6 +21,7 @@ import {
   isAddress,
   isSignature,
   isSignerRole,
+  lamports,
   pipe,
   sequentialInstructionPlan,
   setTransactionMessageFeePayer,
@@ -179,18 +180,20 @@ export async function buildVaultProposal(
     throw new Error("Squads proposal requires a signer other than the selected vault");
 
   const transactionIndex = lastIndex + 1n;
-  const [[transactionAddress], [proposalAddress], createVaultTransaction] = await Promise.all([
-    getTransactionPda({ multisigPda: multisigAddress, index: transactionIndex }),
-    getProposalPda({ multisigPda: multisigAddress, transactionIndex }),
-    instructions.vaultTransactionCreate({
-      multisigPda: multisigAddress,
-      transactionIndex,
-      creator,
-      vaultIndex,
-      ephemeralSigners: 0,
-      transactionMessage: { payerKey: vaultAddress, instructions: action },
-    }),
-  ]);
+  const [[transactionAddress], [proposalAddress], [squadAddress], createVaultTransaction] =
+    await Promise.all([
+      getTransactionPda({ multisigPda: multisigAddress, index: transactionIndex }),
+      getProposalPda({ multisigPda: multisigAddress, transactionIndex }),
+      getVaultPda({ multisigPda: multisigAddress, index: 0 }),
+      instructions.vaultTransactionCreate({
+        multisigPda: multisigAddress,
+        transactionIndex,
+        creator,
+        vaultIndex,
+        ephemeralSigners: 0,
+        transactionMessage: { payerKey: vaultAddress, instructions: action },
+      }),
+    ]);
   const createProposal = generated.getProposalCreateInstruction({
     multisig: multisigAddress,
     proposal: proposalAddress,
@@ -216,14 +219,15 @@ export async function buildVaultProposal(
     proposalAddress,
     transactionIndex,
     threshold,
+    squadsUrl: `https://app.squads.so/squads/${squadAddress}/transactions/${transactionAddress}`,
     message: transaction.message,
   };
 }
 
-export async function simulateVaultAction(
+async function simulate(
   rpc: Rpc<SimulateTransactionApi>,
   feePayer: Address,
-  action: readonly Instruction[],
+  ixs: readonly Instruction[],
   abortSignal?: AbortSignal,
 ) {
   const message = pipe(
@@ -234,7 +238,7 @@ export async function simulateVaultAction(
         { blockhash: blockhash(SYSTEM_PROGRAM), lastValidBlockHeight: 0n },
         tx,
       ),
-    (tx) => appendTransactionMessageInstructions(action, tx),
+    (tx) => appendTransactionMessageInstructions(ixs, tx),
   );
   const { value } = await rpc
     .simulateTransaction(getBase64EncodedWireTransaction(compileTransaction(message)), {
@@ -244,13 +248,47 @@ export async function simulateVaultAction(
       sigVerify: false,
     })
     .send(abortSignal ? { abortSignal } : undefined);
-  if (value.err === null) return null;
-  const logs = value.logs ?? [];
+  const [before] = value.preBalances ?? [];
+  const [after] = value.postBalances ?? [];
+  return {
+    failed: value.err !== null,
+    logs: value.logs ?? [],
+    spent: before !== undefined && after !== undefined ? lamports(before - after) : null,
+  };
+}
+
+function explain(logs: readonly string[], noLamports: string) {
   const reason = logs.map((log) => /Error Message: (.+?)\.?$/.exec(log)?.[1]).find(Boolean);
   if (reason) return `${reason}.`;
-  if (logs.some((log) => log.includes("insufficient lamports")))
-    return "The vault needs a little SOL to open the token account it receives into.";
+  if (logs.some((log) => log.includes("insufficient lamports"))) return noLamports;
   if (logs.some((log) => log.endsWith("Error: insufficient funds")))
     return "The vault does not hold enough of this token.";
   return "The action failed in simulation.";
+}
+
+export async function simulateVaultAction(
+  rpc: Rpc<SimulateTransactionApi>,
+  feePayer: Address,
+  action: readonly Instruction[],
+  abortSignal?: AbortSignal,
+) {
+  const { failed, logs } = await simulate(rpc, feePayer, action, abortSignal);
+  return failed
+    ? explain(logs, "The vault needs a little SOL to open the token account it receives into.")
+    : null;
+}
+
+export async function simulateProposal(
+  rpc: Rpc<SimulateTransactionApi>,
+  creator: Address,
+  proposal: readonly Instruction[],
+  abortSignal?: AbortSignal,
+) {
+  const { failed, logs, spent } = await simulate(rpc, creator, proposal, abortSignal);
+  return {
+    issue: failed
+      ? explain(logs, "Your wallet needs more SOL to pay rent for the proposal.")
+      : null,
+    spent,
+  };
 }

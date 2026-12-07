@@ -27,6 +27,7 @@ import {
   buildVaultProposal,
   getSquadsVault,
   resolveSquadsAddress,
+  simulateProposal,
   simulateVaultAction,
 } from "./index.ts";
 
@@ -140,6 +141,7 @@ test.each([0, 1] as const)(
   "packs the vault action and active proposal in one v%s transaction without voting",
   async (version) => {
     const built = await buildVaultProposal(rpcFor(), { ...input, version });
+    const [main] = await getVaultPda({ multisigPda: multisigAddress, index: 0 });
     const index = lastIndex + 1n;
     const [transactionAddress] = await getTransactionPda({ multisigPda: multisigAddress, index });
     const [proposalAddress] = await getProposalPda({
@@ -152,6 +154,7 @@ test.each([0, 1] as const)(
       transactionAddress,
       proposalAddress,
       threshold: 2,
+      squadsUrl: `https://app.squads.so/squads/${main}/transactions/${transactionAddress}`,
       message: { version, feePayer: { address: creator.address } },
     });
     expect(getSignersFromTransactionMessage(built.message)).toEqual([creator]);
@@ -299,7 +302,12 @@ test("rejects an action requiring the proposer's signature during execution", as
   ).rejects.toThrow("requires a signer other than the selected vault");
 });
 
-function simulationRpc(err: unknown, logs: string[]) {
+function simulationRpc(
+  err: unknown,
+  logs: string[],
+  signers: string[] = [creator.address, vault],
+  balances: { preBalances: bigint[]; postBalances: bigint[] } | object = {},
+) {
   return createSolanaRpcFromTransport(async ({ payload }) => {
     const { method, params } = payload as { method: string; params: [string, object] };
     expect(method).toBe("simulateTransaction");
@@ -310,8 +318,8 @@ function simulationRpc(err: unknown, logs: string[]) {
       sigVerify: false,
     });
     const { signatures } = getTransactionDecoder().decode(getBase64Encoder().encode(params[0]));
-    expect(Object.keys(signatures)).toEqual([creator.address, vault]);
-    return { result: { context: { slot: 1 }, value: { err, logs } } } as never;
+    expect(Object.keys(signatures)).toEqual(signers);
+    return { result: { context: { slot: 1 }, value: { err, logs, ...balances } } } as never;
   });
 }
 
@@ -337,6 +345,33 @@ test.each([
       transfer(vault),
     ]),
   ).resolves.toContain(reason);
+});
+
+test("simulates opening the proposal from the proposer's wallet and reports its cost", async () => {
+  const { message } = await buildVaultProposal(rpcFor(), input);
+  const balances = { preBalances: [10_000_000n], postBalances: [3_812_640n] };
+  await expect(
+    simulateProposal(
+      simulationRpc(null, [], [creator.address], balances),
+      creator.address,
+      message.instructions,
+    ),
+  ).resolves.toEqual({ issue: null, spent: 6_187_360n });
+});
+
+test("tells the proposer when their wallet cannot pay the proposal rent", async () => {
+  const { message } = await buildVaultProposal(rpcFor(), input);
+  const logs = ["Transfer: insufficient lamports 1244030, need 2468880"];
+  await expect(
+    simulateProposal(
+      simulationRpc({ InstructionError: [1, { Custom: 1 }] }, logs, [creator.address]),
+      creator.address,
+      message.instructions,
+    ),
+  ).resolves.toEqual({
+    issue: "Your wallet needs more SOL to pay rent for the proposal.",
+    spent: null,
+  });
 });
 
 test("rejects an empty action", async () => {
