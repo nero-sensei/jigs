@@ -1,0 +1,20 @@
+{
+  "name": "@jigs/squads",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./kamino": "./src/kamino.ts"
+  },
+  "scripts": {
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@solana-program/token-2022": "catalog:",
+    "@solana/kit": "catalog:",
+    "@sqds/multisig-kit": "catalog:"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  }
+}

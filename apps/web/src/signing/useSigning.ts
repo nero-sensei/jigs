@@ -37,7 +37,7 @@ interface Landed {
   lamports: Lamports;
 }
 
-async function landedOk(sent: Signature): Promise<boolean> {
+export async function landedOk(sent: Signature): Promise<boolean> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const { value } = await rpc
       .getSignatureStatuses([sent], { searchTransactionHistory: true })

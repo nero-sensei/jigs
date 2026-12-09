@@ -13,6 +13,7 @@ jigs: small tools served at jigs.fyi. One tool, one problem, kept small.
 | `packages/cctp`   | Finds the CCTP message accounts a wallet paid rent for, fetches Circle attestations, builds reclaim instructions. `scan` and `stats` CLIs                                                                          |
 | `packages/rent`   | Finds a wallet's token accounts (Token and Token-2022): closes empty ones, withdraws excess rent from the rest, skips what it must not touch. `scan` CLI                                                           |
 | `packages/solana` | Shared Solana helpers used by more than one tool. Today: plan and simulate instructions for the CLIs                                                                                                               |
+| `packages/squads` | Resolves a Squad from a vault or config address, verifies Kamino Lend reserves, simulates the vault action, builds the unsigned Squads v4 proposal                                                                 |
 | `apps/rpc`        | Cloudflare Worker at `rpc.jigs.fyi`. Rotates Solana RPC upstreams with failover, origin and method allowlists, per-IP rate limit, WebSocket subscription allowlist and cap                                         |
 | `apps/web`        | The site at `jigs.fyi`. Astro, static, Preact islands (React API through `preact/compat`) for anything that talks to a wallet or RPC. One page per tool, signing flow shared in `src/signing`. Follows `DESIGN.md` |
 

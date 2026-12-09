@@ -15,6 +15,7 @@ catalog:
   "@solana/kit-plugin-rpc": ^0.23.0
   "@solana/kit-plugin-wallet": ^0.23.0
   "@solana/react": ^8.6.0
+  "@sqds/multisig-kit": 0.1.1
   "@types/node": ^26.6.11
   astro: ^7.4.13
   preact: ^11.2.0

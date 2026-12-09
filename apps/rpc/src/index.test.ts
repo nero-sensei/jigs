@@ -148,6 +148,49 @@ describe("guards", () => {
     expect((await call(rpc(method))).status).toBe(200);
   });
 
+  test("forwards a base64 account lookup for a single address", async () => {
+    const request = rpc("getAccountInfo", [
+      WALLET,
+      { encoding: "base64", commitment: "confirmed" },
+    ]);
+    expect((await call(request)).status).toBe(200);
+    expect(sentBody()).toBe(JSON.stringify(request));
+  });
+
+  const historyConfig = {
+    encoding: "jsonParsed",
+    commitment: "confirmed",
+    maxSupportedTransactionVersion: 1,
+  };
+  const historySignature = "1".repeat(64);
+
+  test("forwards one confirmed parsed history lookup", async () => {
+    const request = rpc("getTransaction", [historySignature, historyConfig]);
+    expect((await call(request)).status).toBe(200);
+    expect(sentBody()).toBe(JSON.stringify(request));
+  });
+
+  test.each([
+    [WALLET, historyConfig],
+    [[historySignature], historyConfig],
+    [historySignature, { ...historyConfig, encoding: "base64" }],
+    [historySignature, { ...historyConfig, commitment: "processed" }],
+    [historySignature, { ...historyConfig, maxSupportedTransactionVersion: 0 }],
+    [historySignature, { ...historyConfig, arbitrary: true }],
+  ])("refuses an invalid history lookup", async (...params) => {
+    expect((await call(rpc("getTransaction", params))).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [WALLET, { encoding: "jsonParsed" }],
+    [[WALLET], { encoding: "base64" }],
+    [WALLET, { encoding: "base64" }, WALLET],
+  ])("refuses account lookups with invalid parameters", async (...params) => {
+    expect((await call(rpc("getAccountInfo", params))).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
   test.each([
     "getAccountInfo",
     "getMultipleAccounts",

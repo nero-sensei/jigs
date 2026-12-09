@@ -13,7 +13,7 @@ interface Found {
 
 type Result = Found | "checking" | "failed";
 
-type JigId = "rent" | "cctp";
+type JigId = "rent" | "cctp" | "squads";
 
 const found = (items: { lamports: Lamports }[]): Found => ({
   total: lamports(items.reduce((sum, item) => sum + item.lamports, 0n)),
@@ -26,7 +26,7 @@ const JIGS: {
   title: string;
   text: string;
   path: string;
-  check: (wallet: Address) => Promise<Found>;
+  check?: (wallet: Address) => Promise<Found>;
 }[] = [
   {
     id: "rent",
@@ -45,6 +45,13 @@ const JIGS: {
     check: async (wallet) =>
       found((await findEventAccounts(rpc, wallet)).filter((event) => isUnlocked(event))),
   },
+  {
+    id: "squads",
+    no: "J-03",
+    title: "Squads",
+    text: "Lend from your Squad vault on Kamino. Approve and execute in Squads.",
+    path: "/squads/",
+  },
 ];
 
 export function useChecks(
@@ -58,13 +65,13 @@ export function useChecks(
     const settle = (id: JigId, result: Result) => {
       if (live) setResults((existing) => new Map(existing).set(id, result));
     };
-    const jigs = JIGS.filter((jig) => jig.id !== except);
-    setResults(new Map(wallet ? jigs.map((jig) => [jig.id, "checking"]) : []));
+    const checks = JIGS.flatMap(({ id, check }) => (id !== except && check ? [{ id, check }] : []));
+    setResults(new Map(wallet ? checks.map(({ id }) => [id, "checking"]) : []));
     if (wallet)
-      for (const jig of jigs)
-        void jig.check(wallet).then(
-          (result) => settle(jig.id, result),
-          () => settle(jig.id, "failed"),
+      for (const { id, check } of checks)
+        void check(wallet).then(
+          (result) => settle(id, result),
+          () => settle(id, "failed"),
         );
     return () => {
       live = false;
@@ -103,11 +110,11 @@ export function Plates({
 }) {
   return (
     <section className="rack">
-      {JIGS.filter((jig) => jig.id !== except).map((jig) => (
+      {JIGS.filter((jig) => jig.id !== except && (except === null || jig.check)).map((jig) => (
         <a
           key={jig.id}
           className="plate"
-          href={wallet ? `${jig.path}?wallet=${wallet}` : jig.path}
+          href={wallet && jig.check ? `${jig.path}?wallet=${wallet}` : jig.path}
           aria-labelledby={`${jig.id}-title`}
         >
           <div className="no mono">
@@ -117,9 +124,11 @@ export function Plates({
             {jig.title}
           </h2>
           <p>{jig.text}</p>
-          <div aria-live="polite">
-            <FoundLine result={results.get(jig.id)} price={price} />
-          </div>
+          {jig.check && (
+            <div aria-live="polite">
+              <FoundLine result={results.get(jig.id)} price={price} />
+            </div>
+          )}
         </a>
       ))}
     </section>
